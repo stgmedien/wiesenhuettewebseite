@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { ArrowRight, ArrowLeft, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea, Select } from "@/components/ui/Input";
@@ -94,6 +94,13 @@ type BookingFlowProps = {
   cleaningDates: string[];
   wartungDates: string[];
   changeoverDates?: string[];
+  /** Reinigungstage nach der Abreise (Site-Setting, Standard 1). */
+  cleaningDaysAfterDeparture?: number;
+  /**
+   * Warteliste „Wunschtermin belegt?“ — nur im ersten Schritt (Kalender).
+   * Ab Schritt 2 hat der Gast schon einen freien Termin gewählt (Dana 12/2026).
+   */
+  waitlistSlot?: ReactNode;
   prefill?: Prefill;
   repeatHint?: RepeatHint;
   locale?: "de" | "en" | "nl";
@@ -118,6 +125,7 @@ const BF_COPY = {
     s2H: "Eure Daten",
     s3H: "Übersicht",
     rangeBlocked: "Mindestens ein Tag in diesem Zeitraum ist bereits belegt — bitte einen anderen Zeitraum wählen.",
+    cleaningBlocked: "Nach Eurer Abreise brauchen wir einen Tag für die Reinigung — da reist aber schon die nächste Gruppe an. Bitte einen früheren Abreisetag wählen.",
     arrival: "Anreise",
     departure: "Abreise",
     purpose: "Anlass *",
@@ -314,6 +322,7 @@ const BF_COPY = {
     s2H: "Your details",
     s3H: "Summary",
     rangeBlocked: "At least one day in this range is already booked — please pick another range.",
+    cleaningBlocked: "We need one day after your departure for cleaning — but the next group is already arriving then. Please choose an earlier departure date.",
     arrival: "Arrival",
     departure: "Departure",
     purpose: "Purpose *",
@@ -506,6 +515,7 @@ const BF_COPY = {
     s2H: "Jullie gegevens",
     s3H: "Overzicht",
     rangeBlocked: "Minstens één dag in deze periode is al geboekt — kies een andere periode.",
+    cleaningBlocked: "Na jullie vertrek hebben we een dag nodig voor de schoonmaak — dan komt echter al de volgende groep aan. Kies een eerdere vertrekdatum.",
     arrival: "Aankomst",
     departure: "Vertrek",
     purpose: "Aanleiding *",
@@ -689,6 +699,8 @@ export const BookingFlow = ({
   cleaningDates,
   wartungDates,
   changeoverDates = [],
+  cleaningDaysAfterDeparture = 1,
+  waitlistSlot,
   prefill,
   repeatHint,
   locale = "de",
@@ -841,7 +853,20 @@ export const BookingFlow = ({
     return false;
   }, [arrival, departure, datesValid, blockedSet]);
 
-  const canGoStep1 = !!bookerKind && datesValid && personsValid && !rangeBlocked;
+  // Abreisetag + Reinigungstag(e) danach müssen ebenfalls frei sein — wie
+  // serverseitig in isRangeAvailable. Vorher fiel das erst beim Absenden auf
+  // (Dana 12/2026: Anfrage 25.–27.12., am 28.12. reist die nächste Gruppe an).
+  const cleaningBlocked = useMemo(() => {
+    if (!datesValid || rangeBlocked) return false;
+    const cur = new Date(departure);
+    for (let i = 0; i <= cleaningDaysAfterDeparture; i++) {
+      if (blockedSet.has(toLocalIso(cur))) return true;
+      cur.setDate(cur.getDate() + 1);
+    }
+    return false;
+  }, [departure, datesValid, rangeBlocked, blockedSet, cleaningDaysAfterDeparture]);
+
+  const canGoStep1 = !!bookerKind && datesValid && personsValid && !rangeBlocked && !cleaningBlocked;
   // Step 2: Anlass ist Pflicht. Grund-Pflichtfeld (min. 20 Z.) fuer ALLE
   // Anlaesse AUSSER Klassenfahrt — gibt dem Vorstand Kontext und schreckt
   // missbraeuchliche Anmeldungen ab.
@@ -994,6 +1019,7 @@ export const BookingFlow = ({
   };
 
   return (
+    <>
     <div className="grid lg:grid-cols-[1fr_380px] gap-6 lg:gap-8 max-w-full min-w-0">
       <div className="bg-white border border-[var(--color-wh-winter-grey)] rounded-[var(--radius-card)] p-3 sm:p-6 lg:p-8 min-w-0 overflow-hidden">
         <Stepper step={step} labels={tt.steps} onJump={(s) => setStep(s)} />
@@ -1062,6 +1088,11 @@ export const BookingFlow = ({
             {rangeBlocked && (
               <div className="text-[var(--color-wh-sunset)] text-sm font-semibold">
                 {tt.rangeBlocked}
+              </div>
+            )}
+            {cleaningBlocked && (
+              <div className="text-[var(--color-wh-sunset)] text-sm font-semibold">
+                {tt.cleaningBlocked}
               </div>
             )}
             {/* Kontextuelle Datums-Hinweise statt nur ausgegrautem Button. */}
@@ -1493,6 +1524,8 @@ export const BookingFlow = ({
         />
       </aside>
     </div>
+    {step === 0 && waitlistSlot && <div className="mt-16">{waitlistSlot}</div>}
+    </>
   );
 };
 
