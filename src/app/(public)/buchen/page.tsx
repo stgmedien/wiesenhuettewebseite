@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookingFlow } from "./BookingFlow";
 import { WaitlistForm } from "./WaitlistForm";
 import { getBookingBlocks } from "@/lib/availability";
+import { getSiteSettings } from "@/lib/settings";
 import { getBookingPrefill } from "./actions";
 import { db } from "@/lib/db";
 import { bookings, customers } from "@/lib/db/schema";
@@ -66,9 +67,10 @@ export default async function BuchenPage({ searchParams }: Props) {
   // Unabhängige Calls parallel — vorher seriell (getBookingBlocks blockte
   // getBookingPrefill). getBookingBlocks ist zusätzlich gecacht (Tag
   // "booking-blocks"), Folge-Aufrufe sind damit nahezu sofort.
-  const [{ booked, cleaning, wartung, changeover }, prefill] = await Promise.all([
+  const [{ booked, cleaning, wartung, changeover }, prefill, siteSettings] = await Promise.all([
     getBookingBlocks(today, horizon),
     getBookingPrefill(),
+    getSiteSettings(),
   ]);
 
   // Re-Book: gleiche Personenzahl, +1 Jahr Datum
@@ -217,15 +219,12 @@ export default async function BuchenPage({ searchParams }: Props) {
             cleaningDates={Array.from(cleaning)}
             wartungDates={Array.from(wartung)}
             changeoverDates={Array.from(changeover)}
+            cleaningDaysAfterDeparture={siteSettings.cleaningDaysAfterDeparture}
+            waitlistSlot={<WaitlistForm />}
             prefill={prefill}
             repeatHint={repeatHint}
             locale={locale}
           />
-        </div>
-        {/* Verfügbarkeits-Alarm: Warteliste für belegte Zeiträume — eigene
-            Sektion unterhalb des Buchungsflows. */}
-        <div className="mt-16">
-          <WaitlistForm />
         </div>
       </div>
     </div>
