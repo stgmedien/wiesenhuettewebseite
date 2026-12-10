@@ -20,6 +20,7 @@ export default async function UsersPage() {
       name: users.name,
       email: users.email,
       role: users.role,
+      twoFactorEnabled: users.twoFactorEnabled,
       createdAt: users.createdAt,
       updatedAt: users.updatedAt,
     })
@@ -34,7 +35,7 @@ export default async function UsersPage() {
           <h1 className="text-[40px] mt-2 mb-0">Zugänge & Rollen</h1>
           <p className="text-[var(--color-wh-fg-muted)] m-0 mt-2 max-w-2xl">
             {isAdmin
-              ? "Du bist Admin. Du kannst Manager und Admins anlegen, Rollen ändern, Passwörter zurücksetzen und Nutzer löschen."
+              ? "Du bist Admin. Du kannst Manager und Admins anlegen, Rollen ändern, Passwörter und Zwei-Faktor-Anmeldung zurücksetzen und Nutzer löschen."
               : "Übersicht der registrierten Manager und Admins. Rollenänderungen können nur Admins durchführen."}
           </p>
         </div>

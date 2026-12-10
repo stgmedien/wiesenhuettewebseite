@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Plus, Trash2, KeyRound, ShieldCheck, Loader2, X, Copy, Check, RefreshCw, Mail, ChevronDown, Pencil,
+  Plus, Trash2, KeyRound, ShieldCheck, ShieldOff, Loader2, X, Copy, Check, RefreshCw, Mail, ChevronDown, Pencil,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -13,6 +13,7 @@ import {
   deleteUser,
   generatePassword,
   resetUserPassword,
+  resetUserTwoFactor,
   updateUserRole,
   updateUserEmail,
 } from "./actions";
@@ -24,6 +25,7 @@ type Row = {
   name: string | null;
   email: string;
   role: string;
+  twoFactorEnabled: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -168,6 +170,21 @@ function UserRow({
     });
   };
 
+  const onResetTwoFactor = () => {
+    if (
+      !confirm(
+        `Zwei-Faktor-Anmeldung von ${row.email} zurücksetzen?\n\nDie Person meldet sich dann nur mit Passwort an und richtet unter „Profil“ eine neue App ein.`
+      )
+    )
+      return;
+    setError(null);
+    start(async () => {
+      const res = await resetUserTwoFactor(row.id);
+      if (!res.ok) setError(res.error ?? "Fehler");
+      router.refresh();
+    });
+  };
+
   const onDelete = () => {
     if (!confirm(`Nutzer ${row.email} wirklich löschen?`)) return;
     setError(null);
@@ -255,6 +272,17 @@ function UserRow({
             >
               <KeyRound size={14} />
             </button>
+            {row.twoFactorEnabled && (
+              <button
+                type="button"
+                onClick={onResetTwoFactor}
+                disabled={pending}
+                title="Zwei-Faktor-Anmeldung zurücksetzen (z. B. Handy verloren)"
+                className="inline-flex w-9 h-9 items-center justify-center rounded-md border border-[var(--color-wh-winter-grey)] text-[var(--color-wh-deep-green)] hover:bg-[var(--color-wh-green-soft)] cursor-pointer"
+              >
+                <ShieldOff size={14} />
+              </button>
+            )}
             <button
               type="button"
               onClick={onDelete}
