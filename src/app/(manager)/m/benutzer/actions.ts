@@ -232,6 +232,32 @@ export async function resetUserPassword(
   return { ok: true, tempPassword: newPassword };
 }
 
+/**
+ * Zwei-Faktor-Anmeldung eines Managers zurücksetzen (Handy verloren,
+ * Authenticator-App gelöscht). Danach meldet sich die Person nur mit
+ * Passwort an und richtet 2FA unter „Profil“ neu ein. Nur Admins.
+ */
+export async function resetUserTwoFactor(userId: string): Promise<{ ok: boolean; error?: string }> {
+  const session = await requireAdmin();
+  if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: "Ungültige Eingabe." };
+  const target = (await db.select().from(users).where(eq(users.id, userId)).limit(1))[0];
+  if (!target) return { ok: false, error: "Nutzer nicht gefunden." };
+  if (!target.twoFactorEnabled) return { ok: false, error: "Für diesen Nutzer ist keine Zwei-Faktor-Anmeldung aktiv." };
+
+  await db
+    .update(users)
+    .set({ twoFactorEnabled: false, twoFactorSecret: null, twoFactorBackupCodes: null, updatedAt: new Date() })
+    .where(eq(users.id, userId));
+
+  await db.insert(activityLog).values({
+    who: session.user?.name ?? session.user?.email ?? "Admin",
+    what: `Zwei-Faktor-Anmeldung zurückgesetzt für ${target.email}`,
+  });
+
+  revalidatePath("/m/benutzer");
+  return { ok: true };
+}
+
 const updateEmailSchema = z.object({
   userId: z.string().uuid(),
   email: z.string().email().max(255),
