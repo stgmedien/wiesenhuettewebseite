@@ -32,6 +32,16 @@ const STATUS_FG: Record<string, string> = {
   reserviert: "#4A3B6B",
 };
 
+type CleaningEntry = {
+  date: string;
+  bookingId: string;
+  bookingNumber: string;
+  guest: string;
+  teamName: string;
+  time: string | null;
+  status: "standard" | "angefragt" | "zugesagt";
+};
+
 type Event = {
   id: string;
   bookingNumber: string;
@@ -49,6 +59,7 @@ export const CalendarGrid = ({
   cleaningDates = [],
   releasedDates = [],
   changeoverDates = [],
+  cleanings = [],
 }: {
   year: number;
   monthIdx: number;
@@ -56,6 +67,8 @@ export const CalendarGrid = ({
   cleaningDates?: string[];
   releasedDates?: string[];
   changeoverDates?: string[];
+  /** Putztermine (Standard oder abgesprochen) — Dana 12/2026. */
+  cleanings?: CleaningEntry[];
 }) => {
   const cleaningSet = new Set(cleaningDates);
   const releasedSet = new Set(releasedDates);
@@ -152,6 +165,7 @@ export const CalendarGrid = ({
           <span className="inline-block w-3.5 h-3.5 rounded bg-[var(--color-wh-green-soft)] border border-[var(--color-wh-green)]/40" />
           Freigegeben (buchbar)
         </span>
+        <span className="inline-flex items-center gap-1.5">🧹 Putzteam (✓ zugesagt, ? angefragt)</span>
         <span className="inline-flex items-center gap-1.5">
           <span
             className="inline-block w-3.5 h-3.5 rounded border border-[var(--color-wh-winter-grey)]"
@@ -260,6 +274,26 @@ export const CalendarGrid = ({
                     +{dayEvents.length - 3} mehr
                   </div>
                 )}
+                {cleanings
+                  .filter((c) => c.date === iso)
+                  .map((c) => (
+                    <Link
+                      key={`putz-${c.bookingId}`}
+                      href={`/m/buchungen/${c.bookingId}`}
+                      className={`text-[10px] px-1.5 py-0.5 rounded no-underline truncate border ${
+                        c.status === "zugesagt"
+                          ? "border-emerald-600/40 text-emerald-800 bg-emerald-50"
+                          : c.status === "angefragt"
+                            ? "border-[var(--color-wh-sunset)]/50 text-[var(--color-wh-sunset)] bg-white"
+                            : "border-[var(--color-wh-wood)]/30 text-[var(--color-wh-wood)] bg-white/70"
+                      }`}
+                      title={`Putzen nach ${c.guest} (${c.bookingNumber}) · ${c.teamName}${c.time ? ` · ${c.time} Uhr` : ""} · ${c.status === "standard" ? "Standard" : c.status}`}
+                    >
+                      🧹 {c.teamName}
+                      {c.time ? ` ${c.time}` : ""}
+                      {c.status === "angefragt" ? " ?" : c.status === "zugesagt" ? " ✓" : ""}
+                    </Link>
+                  ))}
               </div>
 
               {canToggle && (

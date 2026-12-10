@@ -5,6 +5,7 @@ import { CalendarGrid } from "./CalendarGrid";
 import { getSiteSettings } from "@/lib/settings";
 import { getReleasedChangeoverDates, getReleasedCleaningDates } from "@/lib/cleaning-overrides";
 import { isReservation, sperrzeitLabel } from "@/lib/reservation";
+import { listCleaningForRange } from "@/lib/putz";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kalender · Wiesenhütte Manager" };
@@ -79,6 +80,13 @@ export default async function CalendarPage({ searchParams }: Props) {
   // Grid als „freigegeben (buchbar)" markiert und lassen sich wieder sperren.
   const releasedDates = await getReleasedCleaningDates(fromIso, toIso);
   const changeoverDates = await getReleasedChangeoverDates(fromIso, toIso);
+  // Putztermine — fehlt die Tabelle noch, bleibt der Kalender wie bisher.
+  let cleanings: Awaited<ReturnType<typeof listCleaningForRange>> = [];
+  try {
+    cleanings = await listCleaningForRange(fromIso, toIso);
+  } catch (err) {
+    console.error("[kalender] Putztermine konnten nicht geladen werden:", err);
+  }
 
   return (
     <div className="px-4 sm:px-8 py-8 sm:py-10 max-w-[1400px]">
@@ -91,6 +99,7 @@ export default async function CalendarPage({ searchParams }: Props) {
         cleaningDates={Array.from(cleaningDates)}
         releasedDates={Array.from(releasedDates)}
         changeoverDates={Array.from(changeoverDates)}
+        cleanings={cleanings}
       />
     </div>
   );

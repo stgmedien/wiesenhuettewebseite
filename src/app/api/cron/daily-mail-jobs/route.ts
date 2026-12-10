@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { cleaningAppointments, cleaningTeams } from "@/lib/db/schema-putz";
+import PutzterminEmail, { putzterminSubject } from "@/lib/mail/templates/putztermin";
 import { deleteExpiredSignedMeldescheine } from "@/lib/meldeschein-signiert";
 import { db } from "@/lib/db";
 import { warmUpDb } from "@/lib/db/warmup";
@@ -1040,6 +1042,61 @@ export async function GET(req: Request) {
     }
   } catch (err) {
     console.error("[cron] birthday query failed:", err);
+  }
+
+  // ---------- Putztermine: Erinnerung an Fremdfirmen 2 Tage vorher ----------
+  // Nur zugesagte, abgesprochene Termine von Teams mit aktivierter Erinnerung
+  // und E-Mail-Adresse (Brandenburg bekommt keine, Dana 12/2026).
+  try {
+    const due = await db
+      .select({ a: cleaningAppointments, team: cleaningTeams, b: bookings })
+      .from(cleaningAppointments)
+      .innerJoin(cleaningTeams, eq(cleaningTeams.id, cleaningAppointments.teamId))
+      .innerJoin(bookings, eq(bookings.id, cleaningAppointments.bookingId))
+      .where(
+        and(
+          eq(cleaningAppointments.date, isoDayOffset(2)),
+          eq(cleaningAppointments.status, "zugesagt"),
+          eq(cleaningTeams.sendReminders, true),
+          sql`${cleaningAppointments.reminderSentAt} IS NULL`,
+          sql`${bookings.status} <> 'storniert'`
+        )
+      );
+    for (const { a, team, b } of due) {
+      if (!team.email) continue;
+      const cust = b.customerId
+        ? (await db.select().from(customers).where(eq(customers.id, b.customerId)).limit(1))[0]
+        : undefined;
+      const dateLabel = formatDateLong(a.date);
+      try {
+        await sendMail({
+          to: team.email,
+          subject: putzterminSubject("reminder", dateLabel, a.time),
+          template: "putztermin_reminder",
+          bookingId: b.id,
+          react: PutzterminEmail({
+            kind: "reminder",
+            greeting: team.contactPerson ? `Hallo ${team.contactPerson},` : "Hallo,",
+            bookingNumber: b.bookingNumber,
+            guestName: cust ? `${cust.firstName} ${cust.lastName}`.trim() : b.bookingNumber,
+            departure: formatDateLong(b.departure),
+            date: dateLabel,
+            time: a.time,
+            teamName: team.name,
+            status: "zugesagt",
+            notes: a.notes,
+          }),
+        });
+        await db
+          .update(cleaningAppointments)
+          .set({ reminderSentAt: new Date() })
+          .where(eq(cleaningAppointments.id, a.id));
+      } catch (err) {
+        console.error(`[cron] Putztermin-Erinnerung fehlgeschlagen (${b.bookingNumber}):`, err);
+      }
+    }
+  } catch (err) {
+    console.error("[cron] Putztermin-Erinnerungen fehlgeschlagen:", err);
   }
 
   // ---------- Fotos unterschriebener Meldescheine: 1 Jahr nach Abreise löschen ----------

@@ -17,6 +17,9 @@ import { AvsCheckinForm } from "./AvsCheckinForm";
 import { AVS_SWITCH_AT } from "@/lib/avs";
 import { KurkartenUploadForm } from "./KurkartenUploadForm";
 import { SignedMeldescheinUpload } from "./SignedMeldescheinUpload";
+import { CleaningPlanBox } from "./CleaningPlanBox";
+import { getCleaningPlan, listCleaningTeams } from "@/lib/putz";
+import { isReservation } from "@/lib/reservation";
 import { listSignedMeldescheine } from "@/lib/meldeschein-signiert";
 import { PaymentsTable } from "./PaymentsTable";
 import { PersonsPriceEditor } from "./PersonsPriceEditor";
@@ -137,6 +140,21 @@ export default async function BookingDetail({ params }: Props) {
         : "neu";
 
   const signedMeldescheine = await listSignedMeldescheine(b.id);
+  // Putzplan (Dana 12/2026) — nur Gäste-Buchungen und Reservierungen, keine
+  // reinen Sperrzeiten. Fehlt die Tabelle noch (SQL nicht ausgeführt), bleibt
+  // der Kasten einfach weg statt die Seite zu brechen.
+  let cleaningPlan: Awaited<ReturnType<typeof getCleaningPlan>> | null = null;
+  let cleaningTeamsList: Awaited<ReturnType<typeof listCleaningTeams>> = [];
+  if (b.status !== "storniert" && !(b.status === "wartung" && !isReservation(b))) {
+    try {
+      [cleaningPlan, cleaningTeamsList] = await Promise.all([
+        getCleaningPlan(b),
+        listCleaningTeams({ activeOnly: true }),
+      ]);
+    } catch (err) {
+      console.error("[putz] Putzplan konnte nicht geladen werden:", err);
+    }
+  }
   const finalOpen = openFinalPayment(b, pmts);
   const openDepositRelease = pmts.find(
     (p) => p.kind === "rueckerstattung" && p.status === "offen" && p.method === DEPOSIT_RELEASE_METHOD
@@ -298,6 +316,13 @@ export default async function BookingDetail({ params }: Props) {
                 </>
               )}
             </dl>
+            {cleaningPlan && (
+              <CleaningPlanBox
+                bookingId={b.id}
+                plan={cleaningPlan}
+                teams={cleaningTeamsList.map((t) => ({ id: t.id, name: t.name, isDefault: t.isDefault }))}
+              />
+            )}
           </Section>
 
           <Section title="Zahlungen">
