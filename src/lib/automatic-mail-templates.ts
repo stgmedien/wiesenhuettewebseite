@@ -153,6 +153,22 @@ export const AUTOMATIC_MAIL_TEMPLATES: AutomaticMailTemplate[] = [
     file: "src/app/api/cron/daily-mail-jobs/route.ts",
   },
   {
+    key: "putztermin",
+    label: "Putztermin eingetragen/geändert — Putzteam + Toni",
+    category: "Buchung — Hüttenservice/intern",
+    trigger: "Manuell in der Buchung (Kasten „Reinigung“), wenn ein abweichender Putztermin gespeichert und „Toni und das Putzteam per Mail informieren“ angehakt ist.",
+    audience: "Toni Klauke + E-Mail-Adresse des Putzteams",
+    file: "src/app/(manager)/m/buchungen/[id]/putz-actions.ts",
+  },
+  {
+    key: "putztermin_reminder",
+    label: "Erinnerung Putztermin — Fremdfirma",
+    category: "Buchung — Hüttenservice/intern",
+    trigger: "2 Tage vor einem zugesagten, abgesprochenen Putztermin, nur für Teams mit „Erinnerungsmail“ (nicht Brandenburg).",
+    audience: "E-Mail-Adresse des Putzteams",
+    file: "src/app/api/cron/daily-mail-jobs/route.ts",
+  },
+  {
     key: "huettenwart_meldeschein_auslaender",
     label: "Meldeschein unterschreiben lassen (ausländische Gäste) — Hüttenservice",
     category: "Buchung — Hüttenservice/intern",
