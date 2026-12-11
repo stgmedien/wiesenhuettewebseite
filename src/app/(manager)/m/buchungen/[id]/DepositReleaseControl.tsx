@@ -23,6 +23,8 @@ type Props = {
   openRelease: { amountCents: number; releasedAtLabel: string } | null;
   /** Es gibt bereits eine (andere) Rückerstattungs-Zeile — nichts mehr zu tun. */
   hasOtherRefund: boolean;
+  /** Im gemeinsamen Kasten „Kaution“: ohne eigenen Rahmen und Titel. */
+  embedded?: boolean;
 };
 
 const btn =
@@ -44,6 +46,7 @@ export function DepositReleaseControl({
   paidCents,
   openRelease,
   hasOtherRefund,
+  embedded = false,
 }: Props) {
   const [amount, setAmount] = useState(euroInput(depositCents));
   const [note, setNote] = useState("");
@@ -94,14 +97,16 @@ export function DepositReleaseControl({
   const direct = () =>
     run(async () => {
       const r = await confirmManualDepositReturn(bookingId);
-      return r.ok ? { ok: true, message: "Verbucht — Mail mit Rechnung verschickt." } : r;
+      return r.ok ? { ok: true, message: "Verbucht — Mail an den Gast ist raus." } : r;
     });
 
   return (
-    <div className="mt-4 rounded-xl border border-[#C9B8E8] bg-[#F2EEF9] p-4 space-y-3">
-      <div className="text-xs uppercase tracking-wider font-semibold text-[#4A3B6B]">
-        Kaution zurückzahlen (Banküberweisung)
-      </div>
+    <div className={embedded ? "space-y-3" : "mt-4 rounded-xl border border-[#C9B8E8] bg-[#F2EEF9] p-4 space-y-3"}>
+      {!embedded && (
+        <div className="text-xs uppercase tracking-wider font-semibold text-[#4A3B6B]">
+          Kaution zurückzahlen (Banküberweisung)
+        </div>
+      )}
 
       {openRelease ? (
         <>

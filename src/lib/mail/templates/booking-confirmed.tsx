@@ -300,11 +300,11 @@ export default function BookingConfirmedEmail({
           )}
           <Text style={text}>
             <strong>3. Vor der Anreise:</strong> Ihr bekommt Adresse, Hausordnung und Infos zur
-            Schlüsselübergabe. Eure Kurkarten schicken wir euch spätestens 3 Tage vor Anreise.
+            Schlüsselübergabe. Eure Rechnung und Eure Kurkarten schicken wir euch spätestens 3 Tage
+            vor Anreise.
           </Text>
           <Text style={text}>
-            <strong>4. Nach der Abreise:</strong> Wir überweisen euch die Kaution zurück und
-            schicken euch dabei automatisch die Rechnung zu eurem Aufenthalt per Mail. Falls ihr
+            <strong>4. Nach der Abreise:</strong> Wir überweisen euch die Kaution zurück. Falls ihr
             vorher Fragen habt, antwortet einfach auf diese Mail.
           </Text>
           <Text style={text}>
