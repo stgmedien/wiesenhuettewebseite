@@ -24,6 +24,12 @@ const deDate = (iso: string) => {
 const inputCls =
   "w-full rounded-lg border border-[var(--color-wh-winter-grey)] bg-white px-3 py-2 text-sm focus:border-[var(--color-wh-deep-green)] focus:outline-none";
 
+/** 07:00 bis 20:00 in 30-Minuten-Schritten. */
+const TIME_SLOTS: string[] = Array.from({ length: 27 }, (_, i) => {
+  const minutes = 7 * 60 + i * 30;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${minutes % 60 === 0 ? "00" : "30"}`;
+});
+
 /**
  * Putztermin der Buchung (Dana 12/2026): Standard ist das Standard-Team
  * (Brandenburg) am Tag nach der Abreise. Abweichend abgesprochene Termine
@@ -152,7 +158,16 @@ export function CleaningPlanBox({ bookingId, plan, teams }: { bookingId: string;
             </label>
             <label className="block text-xs text-[var(--color-wh-fg-muted)]">
               Uhrzeit (optional)
-              <input type="time" className={inputCls} value={time} onChange={(e) => setTime(e.target.value)} />
+              {/* Auswahlliste statt <input type="time"> — die Browser-Uhrzeit war
+                  je nach Gerät (iPad/Safari) kaum bedienbar (12/2026). */}
+              <select className={inputCls} value={time} onChange={(e) => setTime(e.target.value)}>
+                <option value="">— keine Uhrzeit —</option>
+                {(TIME_SLOTS.includes(time) || !time ? TIME_SLOTS : [time, ...TIME_SLOTS]).map((t) => (
+                  <option key={t} value={t}>
+                    {t} Uhr
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
           <label className="block text-xs text-[var(--color-wh-fg-muted)]">

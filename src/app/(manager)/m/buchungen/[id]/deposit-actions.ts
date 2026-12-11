@@ -2,8 +2,10 @@
 
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { bookings, customers, activityLog } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { bookings, customers, activityLog, payments } from "@/lib/db/schema";
+import { and, eq } from "drizzle-orm";
+import { refundStripeDeposit } from "@/lib/deposit-stripe-refund";
+import { formatEuro } from "@/lib/pricing";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { sendMail } from "@/lib/mail/send";
@@ -131,4 +133,52 @@ export async function releaseDepositHold(bookingId: string): Promise<ActionResul
   revalidatePath(`/m/buchungen/${bookingId}`);
   revalidatePath("/m/buchungen");
   return { ok: true };
+}
+
+/**
+ * „Jetzt zurückzahlen“: erstattet die Kaution einer Kartenbuchung sofort statt
+ * erst 14 Tage nach Abreise (z. B. wenn das Putzteam schon nach 2 Tagen das
+ * Okay gibt). Gleiche Erstattung + Mail wie der Cron.
+ */
+export async function refundDepositNow(
+  bookingId: string,
+  inspected: boolean
+): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  let session: Awaited<ReturnType<typeof requireManager>>;
+  try {
+    session = await requireManager();
+  } catch {
+    return { ok: false, error: "Nicht autorisiert" };
+  }
+  if (!inspected) return { ok: false, error: "Bitte erst bestätigen, dass die Hütte abgenommen ist." };
+  const managerName = session.user?.name ?? session.user?.email ?? "Manager";
+
+  const b = (await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1))[0];
+  if (!b) return { ok: false, error: "Buchung nicht gefunden." };
+  if (b.status !== "abgereist") return { ok: false, error: "Erst möglich, wenn die Buchung auf „abgereist“ steht." };
+  if (!b.stripePaymentIntentId) return { ok: false, error: "Keine Kartenbuchung — bitte über die Freigabe zurückzahlen." };
+  if (b.depositCents <= 0) return { ok: false, error: "Keine Kaution auf dieser Buchung." };
+  if (b.depositHold) return { ok: false, error: "Die Rückzahlung ist gestoppt — bitte erst den Stopp aufheben." };
+  const existing = await db
+    .select({ id: payments.id })
+    .from(payments)
+    .where(and(eq(payments.bookingId, b.id), eq(payments.kind, "rueckerstattung")))
+    .limit(1);
+  if (existing.length > 0) return { ok: false, error: "Die Kaution ist bereits erstattet." };
+
+  try {
+    await refundStripeDeposit(b, { who: managerName, source: "manager" });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "unbekannter Fehler";
+    await db.insert(activityLog).values({
+      who: managerName,
+      what: `Vorzeitige Kautions-Erstattung FEHLGESCHLAGEN: ${msg}`,
+      bookingId: b.id,
+    });
+    return { ok: false, error: `Stripe hat die Erstattung abgelehnt: ${msg}` };
+  }
+
+  revalidatePath(`/m/buchungen/${bookingId}`);
+  revalidatePath("/m/dashboard");
+  return { ok: true, message: `${formatEuro(b.depositCents)} über Stripe erstattet — Mail an den Gast ist raus.` };
 }

@@ -22,6 +22,7 @@ import SchoolDepositWarningEmail from "@/lib/mail/templates/school-deposit-warni
 import SchoolBookingCancelledEmail from "@/lib/mail/templates/school-booking-cancelled";
 import HuettenwartNoticeEmail from "@/lib/mail/templates/huettenwart-notice";
 import ArrivalReminderEmail from "@/lib/mail/templates/arrival-reminder";
+import { buildPreArrivalInvoice, markInvoiceSentBeforeArrival } from "@/lib/invoice-attachment";
 import HuettenwartArrivalReminderEmail from "@/lib/mail/templates/huettenwart-arrival-reminder";
 import { buildKurkartenFilename } from "@/lib/kurkarten";
 import { HUETTENWART_EMAIL, HUETTENWART_CC } from "@/lib/huettenwart";
@@ -740,20 +741,25 @@ export async function GET(req: Request) {
 
     if (guestPending) {
       try {
+        // Rechnung geht seit 12/2026 hier mit (nur an den Gast, nicht an Toni).
+        const invoice = await buildPreArrivalInvoice(b.id);
+        const guestAttachments = [...sharedAttachments, ...(invoice ? [invoice.attachment] : [])];
         await sendMail({
           to: customer.email,
           subject: `In 3 Tagen geht's los — Buchung ${b.bookingNumber}`,
           template: "arrival_reminder",
           bookingId: b.id,
-          attachments: hasAttachments ? sharedAttachments : undefined,
+          attachments: guestAttachments.length > 0 ? guestAttachments : undefined,
           react: ArrivalReminderEmail({
             firstName: customer.firstName,
             bookingNumber: b.bookingNumber,
             arrival: formatDateLong(b.arrival),
             daysUntilArrival: 3,
             hasAttachments,
+            hasInvoice: !!invoice,
           }),
         });
+        if (invoice) await markInvoiceSentBeforeArrival(b.id, invoice.invoiceNumber);
         stats.arrivalReminderSent++;
       } catch (err) {
         console.error("[cron] arrival_reminder failed:", err);

@@ -24,6 +24,10 @@ type Props = {
   feedbackUrl?: string;
   /** Überweiser: Kaution kommt per Banküberweisung zurück, nicht über Stripe. */
   viaBankTransfer?: boolean;
+  /** Rechnung hängt an: "attached" = erstmals (z. B. Teilrückzahlung oder
+   * keine Rechnung mit der Anreise-Mail), "updated" = seit der Anreise-Mail
+   * neu ausgestellt. Ohne Wert kein Hinweis (Rechnung kam schon vorab). */
+  invoiceNote?: "attached" | "updated";
 };
 
 const main = { backgroundColor: "#F7F7F2", padding: "40px 0" };
@@ -92,6 +96,7 @@ export default function DepositRefundedEmail({
   baseUrl,
   feedbackUrl,
   viaBankTransfer,
+  invoiceNote,
 }: Props) {
   return (
     <Html>
@@ -126,9 +131,17 @@ export default function DepositRefundedEmail({
             wir kümmern uns sofort darum.
           </Text>
 
-          <Text style={text}>
-            Die Rechnung zu Eurem Aufenthalt haben wir als PDF angehängt — für Eure Unterlagen.
-          </Text>
+          {invoiceNote === "updated" && (
+            <Text style={text}>
+              Da sich an Eurer Buchung noch etwas geändert hat, haben wir Euch die aktualisierte
+              Rechnung als PDF angehängt.
+            </Text>
+          )}
+          {invoiceNote === "attached" && (
+            <Text style={text}>
+              Die Rechnung zu Eurem Aufenthalt haben wir als PDF angehängt — für Eure Unterlagen.
+            </Text>
+          )}
 
           <Text style={text}>
             Wir hoffen, Ihr hattet eine richtig schöne Zeit bei uns in Winterberg und würden uns

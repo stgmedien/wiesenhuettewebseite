@@ -18,7 +18,10 @@ type Props = {
    * vor Anreise hochgeladen werden und diese Mail als Sofort-Zustellung
    * dient statt auf den planmäßigen T-3-Lauf zu warten. */
   daysUntilArrival: number;
+  /** Kurkarten (+ Feuerwehr-Meldeliste) hängen an. */
   hasAttachments: boolean;
+  /** Rechnung hängt an (seit 12/2026 mit dieser Mail statt nach der Kaution). */
+  hasInvoice?: boolean;
 };
 
 const main = { backgroundColor: "#F7F7F2", padding: "40px 0" };
@@ -66,8 +69,15 @@ export default function ArrivalReminderEmail({
   arrival,
   daysUntilArrival,
   hasAttachments,
+  hasInvoice = false,
 }: Props) {
   const headline = timeLabel(daysUntilArrival);
+  const attachmentText =
+    hasInvoice && hasAttachments
+      ? "Im Anhang: Eure Rechnung, Eure Kurkarten und die Feuerwehr-Meldeliste."
+      : hasInvoice
+        ? "Im Anhang: Eure Rechnung."
+        : "Im Anhang: Eure Kurkarten und die Feuerwehr-Meldeliste.";
   return (
     <Html>
       <Head />
@@ -86,11 +96,9 @@ export default function ArrivalReminderEmail({
             erreicht Ihr ihn täglich 15–21 Uhr, gern auch per SMS — er ruft zurück.
           </Text>
 
-          {hasAttachments && (
+          {(hasAttachments || hasInvoice) && (
             <Section style={{ backgroundColor: "#EFE6D8", padding: "16px 20px", borderRadius: "12px", margin: "16px 0" }}>
-              <Text style={{ ...text, margin: 0 }}>
-                Im Anhang: Eure Kurkarten und die Feuerwehr-Meldeliste.
-              </Text>
+              <Text style={{ ...text, margin: 0 }}>{attachmentText}</Text>
             </Section>
           )}
 

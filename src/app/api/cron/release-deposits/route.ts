@@ -1,20 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { warmUpDb } from "@/lib/db/warmup";
-import { bookings, customers, payments, activityLog, feedbackEntries } from "@/lib/db/schema";
+import { bookings, payments, activityLog } from "@/lib/db/schema";
 import { and, eq, lte, gt, sql } from "drizzle-orm";
-import { stripe } from "@/lib/stripe";
-import { sendMail } from "@/lib/mail/send";
-import DepositRefundedEmail from "@/lib/mail/templates/deposit-refunded";
-import { formatDateLong } from "@/lib/utils";
-import { formatEuro } from "@/lib/pricing";
-import { buildFinalInvoicePdfAttachment } from "@/lib/invoice-attachment";
-import {
-  generateFeedbackToken,
-  hashFeedbackToken,
-  feedbackUrl as buildFeedbackUrl,
-  feedbackExpiry,
-} from "@/lib/feedback";
+import { refundStripeDeposit } from "@/lib/deposit-stripe-refund";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +18,9 @@ export const dynamic = "force-dynamic";
  *  - depositCents > 0
  *  - stripePaymentIntentId is set (only Portal-bookings, not manual)
  *  - no payment row with kind='rueckerstattung' exists yet (idempotency)
+ *
+ * Die eigentliche Erstattung + Mail steckt in lib/deposit-stripe-refund.ts
+ * (auch vom Knopf „Jetzt zurückzahlen“ im Buchungsdetail genutzt).
  *
  * Manager can BLOCK auto-refund by:
  *  - setting booking status to anything other than 'abgereist'
@@ -87,116 +79,9 @@ export async function GET(req: NextRequest) {
     failed: [] as { bookingNumber: string; error: string }[],
   };
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.wiesenhuette.de";
-
   for (const b of eligible) {
     try {
-      // Refund am RICHTIGEN PaymentIntent: Die Kaution wird bei T-14 mit der
-      // Restzahlung eingezogen — deren PI trägt genug Volumen. Der Anzahlungs-
-      // PI (b.stripePaymentIntentId) kann kleiner als die Kaution sein (z. B.
-      // Schule: 10 % Anzahlung < 300 € Kaution) → Refund würde scheitern.
-      // Reihenfolge: Kautions-Zeile → Restzahlungs-Zeile → Anzahlungs-PI.
-      const paidRows = await db
-        .select({
-          kind: payments.kind,
-          stripePaymentIntentId: payments.stripePaymentIntentId,
-        })
-        .from(payments)
-        .where(and(eq(payments.bookingId, b.id), eq(payments.status, "erhalten")));
-      const refundPi =
-        paidRows.find((p) => p.kind === "kaution" && p.stripePaymentIntentId)?.stripePaymentIntentId ??
-        paidRows.find((p) => p.kind === "restzahlung" && p.stripePaymentIntentId)?.stripePaymentIntentId ??
-        b.stripePaymentIntentId!;
-
-      const refund = await stripe.refunds.create({
-        payment_intent: refundPi,
-        amount: b.depositCents,
-        reason: "requested_by_customer",
-        metadata: {
-          bookingId: b.id,
-          bookingNumber: b.bookingNumber,
-          kind: "kaution-rueckerstattung",
-          source: "cron",
-        },
-      });
-
-      await db.insert(payments).values({
-        bookingId: b.id,
-        kind: "rueckerstattung",
-        status: "erstattet",
-        amountCents: b.depositCents,
-        method: "Stripe Auto-Refund",
-        stripePaymentIntentId: refundPi,
-        receivedAt: new Date(),
-      });
-
-      await db.insert(activityLog).values({
-        who: "Cron",
-        what: `Kaution automatisch erstattet (${formatEuro(b.depositCents)}) — Buchung ${b.bookingNumber} · Stripe-Refund ${refund.id}`,
-        bookingId: b.id,
-      });
-
-      // Send confirmation mail to the customer (best-effort; don't fail the cron if mail fails)
-      if (b.customerId) {
-        const cFound = await db
-          .select()
-          .from(customers)
-          .where(eq(customers.id, b.customerId))
-          .limit(1);
-        const c = cFound[0];
-        if (c) {
-          // Rechnung als PDF anhängen, falls eine aktive existiert — das ist
-          // bisher der einzige Moment, in dem die Rechnung aktiv verschickt
-          // wird (sonst nur Selbstbedienung im Konto). Best-effort: schlägt
-          // das PDF fehl, geht die Mail trotzdem ohne Anhang raus.
-          const attachment = await buildFinalInvoicePdfAttachment(b.id);
-
-          // Feedback-Einladung an dieselbe Mail hängen statt eigenem Versand
-          // (frühere T+2-Mail) — kein eigener feedback_entries-Eintrag, wenn
-          // schon einer existiert (Idempotenz bei Mehrfach-Cron-Aufrufen).
-          let feedbackLink: string | undefined;
-          const existingFeedback = await db
-            .select({ id: feedbackEntries.id })
-            .from(feedbackEntries)
-            .where(eq(feedbackEntries.bookingId, b.id))
-            .limit(1);
-          if (!existingFeedback[0]) {
-            try {
-              const token = generateFeedbackToken();
-              await db.insert(feedbackEntries).values({
-                bookingId: b.id,
-                tokenHash: hashFeedbackToken(token),
-                expiresAt: feedbackExpiry(),
-              });
-              feedbackLink = buildFeedbackUrl(baseUrl, token);
-            } catch (err) {
-              console.error(`[cron/release-deposits] feedback token failed for ${b.bookingNumber}`, err);
-            }
-          }
-
-          try {
-            await sendMail({
-              to: c.email,
-              subject: `Kaution zurückgebucht — Buchung ${b.bookingNumber}`,
-              template: "deposit-refunded",
-              bookingId: b.id,
-              attachments: attachment ? [attachment] : undefined,
-              react: DepositRefundedEmail({
-                guestName: `${c.firstName} ${c.lastName}`.trim(),
-                bookingNumber: b.bookingNumber,
-                arrival: formatDateLong(b.arrival),
-                departure: formatDateLong(b.departure),
-                refundCents: b.depositCents,
-                baseUrl,
-                feedbackUrl: feedbackLink,
-              }),
-            });
-          } catch (mailErr) {
-            console.error(`[cron/release-deposits] mail failed for ${b.bookingNumber}`, mailErr);
-          }
-        }
-      }
-
+      await refundStripeDeposit(b, { who: "Cron", source: "cron" });
       summary.refunded += 1;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "unknown";

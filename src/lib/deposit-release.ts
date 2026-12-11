@@ -4,7 +4,7 @@ import { bookings, customers, payments, activityLog } from "@/lib/db/schema";
 import { and, eq, gte, inArray, isNull } from "drizzle-orm";
 import { sendMail } from "@/lib/mail/send";
 import DepositRefundedEmail from "@/lib/mail/templates/deposit-refunded";
-import { buildFinalInvoicePdfAttachment } from "@/lib/invoice-attachment";
+import { buildDepositMailInvoice } from "@/lib/invoice-attachment";
 import { formatEuro } from "@/lib/pricing";
 import { formatDateLong } from "@/lib/utils";
 
@@ -106,13 +106,15 @@ export async function completeDepositRelease(
     if (c) {
       const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.wiesenhuette.de";
       try {
-        const attachment = await buildFinalInvoicePdfAttachment(b.id);
+        const invoice = await buildDepositMailInvoice(b.id, {
+          fullRefund: p.amountCents >= b.depositCents,
+        });
         await sendMail({
           to: c.email,
           subject: `Kaution zurücküberwiesen — Buchung ${b.bookingNumber}`,
           template: "deposit-refunded",
           bookingId: b.id,
-          attachments: attachment ? [attachment] : undefined,
+          attachments: invoice ? [invoice.attachment] : undefined,
           react: DepositRefundedEmail({
             guestName: `${c.firstName} ${c.lastName}`.trim(),
             bookingNumber: b.bookingNumber,
@@ -121,6 +123,7 @@ export async function completeDepositRelease(
             refundCents: p.amountCents,
             baseUrl,
             viaBankTransfer: true,
+            invoiceNote: invoice?.note,
           }),
         });
       } catch (err) {

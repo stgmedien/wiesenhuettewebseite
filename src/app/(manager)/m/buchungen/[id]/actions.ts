@@ -33,7 +33,7 @@ import { buildBookingVars } from "@/lib/mail-template-vars";
 import { confirmDepositPayment, buildBookingConfirmedEmailProps } from "@/lib/booking-payment-confirmation";
 import { notifyWaitlistForRange } from "@/lib/waitlist";
 import { generateFeuerwehrListePdf } from "@/lib/generate-feuerwehr-liste";
-import { buildFinalInvoicePdfAttachment } from "@/lib/invoice-attachment";
+import { buildDepositMailInvoice } from "@/lib/invoice-attachment";
 import DepositRefundedEmail from "@/lib/mail/templates/deposit-refunded";
 import BookingTransferRequestEmail, { transferRequestSubject } from "@/lib/mail/templates/booking-transfer-request";
 import { buildKurkartenFilename } from "@/lib/kurkarten";
@@ -688,7 +688,7 @@ export async function confirmManualFinalPayment(
  * "Kaution manuell zurücküberwiesen" — Pendant zum release-deposits-Cron
  * für Buchungen ohne Stripe-Zahlungsvorgang (der Cron kann dort technisch
  * gar nicht automatisch erstatten, siehe stripePaymentIntentId-Filter dort).
- * Verschickt dieselbe "Kaution zurück"-Mail mit Rechnung als PDF-Anhang.
+ * Verschickt dieselbe "Kaution zurück"-Mail (Rechnung nur bei Bedarf, siehe buildDepositMailInvoice).
  */
 export async function confirmManualDepositReturn(
   bookingId: string
@@ -737,14 +737,14 @@ export async function confirmManualDepositReturn(
     const c = (await db.select().from(customers).where(eq(customers.id, b.customerId)).limit(1))[0];
     if (c) {
       const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.wiesenhuette.de";
-      const attachment = await buildFinalInvoicePdfAttachment(b.id);
+      const invoice = await buildDepositMailInvoice(b.id, { fullRefund: true });
       try {
         await sendMail({
           to: c.email,
           subject: `Kaution zurückgebucht — Buchung ${b.bookingNumber}`,
           template: "deposit-refunded",
           bookingId: b.id,
-          attachments: attachment ? [attachment] : undefined,
+          attachments: invoice ? [invoice.attachment] : undefined,
           react: DepositRefundedEmail({
             guestName: `${c.firstName} ${c.lastName}`.trim(),
             bookingNumber: b.bookingNumber,
@@ -752,6 +752,7 @@ export async function confirmManualDepositReturn(
             departure: formatDateLong(b.departure),
             refundCents: b.depositCents,
             baseUrl,
+            invoiceNote: invoice?.note,
           }),
         });
       } catch (err) {

@@ -11,7 +11,7 @@ import { ManualPaymentForm } from "./ManualPaymentForm";
 import { ManualAutomationButtons } from "./ManualAutomationButtons";
 import { TransferRequestMailButton } from "./TransferRequestMailButton";
 import { openFinalPayment, restDueDateIso } from "@/lib/manual-final-payment";
-import { DepositReleaseControl } from "./DepositReleaseControl";
+import { DepositBox } from "./DepositBox";
 import { DEPOSIT_RELEASE_METHOD } from "@/lib/deposit-release";
 import { AvsCheckinForm } from "./AvsCheckinForm";
 import { AVS_SWITCH_AT } from "@/lib/avs";
@@ -24,7 +24,6 @@ import { listSignedMeldescheine } from "@/lib/meldeschein-signiert";
 import { PaymentsTable } from "./PaymentsTable";
 import { PersonsPriceEditor } from "./PersonsPriceEditor";
 import { ManagerMessage } from "./ManagerMessage";
-import { DepositHoldControl } from "./DepositHoldControl";
 import { InvoiceControl } from "./InvoiceControl";
 import { RebookControl } from "./RebookControl";
 import { getBookingBlocks } from "@/lib/availability";
@@ -371,24 +370,48 @@ export default async function BookingDetail({ params }: Props) {
               autoChargeAttempted={finalOpen.autoChargeAttempted}
               autoChargeFailed={finalOpen.autoChargeFailed}
             />
-            <DepositReleaseControl
-              bookingId={b.id}
-              status={b.status}
-              hasStripePaymentIntent={!!b.stripePaymentIntentId}
-              depositCents={b.depositCents}
-              paidCents={b.paidCents}
-              openRelease={
-                openDepositRelease
-                  ? {
-                      amountCents: openDepositRelease.amountCents,
-                      releasedAtLabel: new Date(openDepositRelease.createdAt).toLocaleDateString("de-DE", {
-                        timeZone: "Europe/Berlin",
-                      }),
-                    }
-                  : null
-              }
-              hasOtherRefund={pmts.some((p) => p.kind === "rueckerstattung" && p !== openDepositRelease)}
-            />
+            {b.depositCents > 0 && b.status !== "storniert" && (
+              <DepositBox
+                bookingId={b.id}
+                status={b.status}
+                isCard={!!b.stripePaymentIntentId}
+                depositCents={b.depositCents}
+                paidCents={b.paidCents}
+                autoRefundLabel={(() => {
+                  const d = new Date(`${b.departure}T12:00:00Z`);
+                  d.setUTCDate(d.getUTCDate() + 14);
+                  return d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
+                })()}
+                hold={{
+                  active: b.depositHold,
+                  reason: b.depositHoldReason,
+                  by: b.depositHoldBy,
+                  at: b.depositHoldAt,
+                }}
+                refundDone={(() => {
+                  const r = pmts.find((p) => p.kind === "rueckerstattung" && p !== openDepositRelease);
+                  return r
+                    ? {
+                        amountCents: r.amountCents,
+                        method: r.method,
+                        dateLabel: new Date(r.receivedAt ?? r.createdAt).toLocaleDateString("de-DE", {
+                          timeZone: "Europe/Berlin",
+                        }),
+                      }
+                    : null;
+                })()}
+                openRelease={
+                  openDepositRelease
+                    ? {
+                        amountCents: openDepositRelease.amountCents,
+                        releasedAtLabel: new Date(openDepositRelease.createdAt).toLocaleDateString("de-DE", {
+                          timeZone: "Europe/Berlin",
+                        }),
+                      }
+                    : null
+                }
+              />
+            )}
           </Section>
 
           {customer && b.status !== "storniert" && (
@@ -501,25 +524,6 @@ export default async function BookingDetail({ params }: Props) {
               currentKurtaxePersons={b.adults + b.members + b.teachers}
               initialBookerIsMember={b.bookerIsMember}
             />
-
-            {b.depositCents > 0 && (
-              <div className="border-t border-[var(--color-wh-winter-grey)] mt-4 pt-4">
-                <div className="text-xs uppercase tracking-wider text-[var(--color-wh-fg-muted)] mb-1">
-                  Kaution-Auto-Refund
-                </div>
-                <p className="text-xs text-[var(--color-wh-fg-muted)] m-0 leading-relaxed">
-                  Cron erstattet die {formatEuro(b.depositCents)} automatisch 14 Tage nach Abreise,
-                  sofern Status &bdquo;abgereist&ldquo; und kein Hold gesetzt ist.
-                </p>
-                <DepositHoldControl
-                  bookingId={b.id}
-                  currentHold={b.depositHold}
-                  reason={b.depositHoldReason}
-                  heldBy={b.depositHoldBy}
-                  heldAt={b.depositHoldAt}
-                />
-              </div>
-            )}
 
             <InvoiceControl bookingId={b.id} existing={existingInvoice} />
             <RebookControl

@@ -181,7 +181,7 @@ const stableJson = (v: unknown): string =>
   );
 
 /**
- * Sorgt vor dem Versand der Abschlussrechnung (Mail „Kaution
+ * Sorgt vor dem Versand der Rechnung (Mail „In 3 Tagen geht's los“ bzw. „Kaution
  * zurücküberwiesen“) dafür, dass die Rechnung zum aktuellen Buchungsstand
  * passt: keine Rechnung → wird erstellt; Personen/Preise/Anschrift seit der
  * Ausstellung geändert → Neuausstellung (alte wird storniert). Vorher blieb

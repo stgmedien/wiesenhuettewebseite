@@ -13,6 +13,7 @@ import HuettenwartMeldescheinAuslaenderEmail, {
 import { generateFeuerwehrListePdf } from "@/lib/generate-feuerwehr-liste";
 import { sendMail } from "@/lib/mail/send";
 import ArrivalReminderEmail from "@/lib/mail/templates/arrival-reminder";
+import { buildPreArrivalInvoice, markInvoiceSentBeforeArrival } from "@/lib/invoice-attachment";
 import HuettenwartArrivalReminderEmail from "@/lib/mail/templates/huettenwart-arrival-reminder";
 import { HUETTENWART_EMAIL, HUETTENWART_CC } from "@/lib/huettenwart";
 import { formatDateLong } from "@/lib/utils";
@@ -82,6 +83,7 @@ export async function POST(req: NextRequest) {
       customerId: bookings.customerId,
       bookingNumber: bookings.bookingNumber,
       persons: bookings.persons,
+      status: bookings.status,
     })
     .from(bookings)
     .where(eq(bookings.id, bookingId))
@@ -226,20 +228,24 @@ export async function POST(req: NextRequest) {
 
     if (customer?.email && !(await wasMailSent(bookingId, "arrival_reminder"))) {
       try {
+        // Rechnung wie bei der planmäßigen T-3-Mail — nur wenn komplett bezahlt.
+        const invoice = booking.status === "bezahlt" ? await buildPreArrivalInvoice(bookingId) : null;
         await sendMail({
           to: customer.email,
           subject: `In ${Math.max(daysLeft, 0)} Tagen geht's los — Buchung ${booking.bookingNumber}`,
           template: "arrival_reminder",
           bookingId,
-          attachments: sharedAttachments,
+          attachments: invoice ? [...sharedAttachments, invoice.attachment] : sharedAttachments,
           react: ArrivalReminderEmail({
             firstName: customer.firstName,
             bookingNumber: booking.bookingNumber,
             arrival: formatDateLong(booking.arrival),
             daysUntilArrival: daysLeft,
             hasAttachments: true,
+            hasInvoice: !!invoice,
           }),
         });
+        if (invoice) await markInvoiceSentBeforeArrival(bookingId, invoice.invoiceNumber);
       } catch (err) {
         console.error("[kurkarten-upload] arrival_reminder mail failed:", err);
       }
