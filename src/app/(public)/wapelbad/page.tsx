@@ -38,7 +38,7 @@ export default async function WapelbadPage({
         : status === "mailfehler"
           ? {
               tone: "err" as const,
-              text: "Die Anmeldung konnte gerade nicht versendet werden. Bitte versuch es später erneut oder schreib an skifreunde@wiesenhuette.de.",
+              text: "Die Anmeldung konnte gerade nicht versendet werden. Bitte versuch es später erneut oder schreib an skifreunde-gt@wiesenhuette.de.",
             }
           : null;
 

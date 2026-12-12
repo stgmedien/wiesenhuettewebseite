@@ -11,7 +11,7 @@ import WapelbadConfirmEmail from "@/lib/mail/templates/wapelbad-confirm";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // `||` (nicht `??`): fällt auch bei leerem String auf die Standardadresse
 // zurück — sonst ginge die interne Mail bei MAIL_INTERNAL_TO="" ins Leere.
-const INTERNAL_TO = process.env.MAIL_INTERNAL_TO || "skifreunde@wiesenhuette.de";
+const INTERNAL_TO = process.env.MAIL_INTERNAL_TO || "skifreunde-gt@wiesenhuette.de";
 
 // Best-effort In-Memory-Throttle pro IP. Serverless: gilt je Instanz und wird
 // beim Cold Start zurückgesetzt — bremst aber Bursts, und der Honeypot fängt
@@ -90,7 +90,7 @@ export async function submitWapelbad(formData: FormData) {
       to: email,
       subject: "Deine Anmeldung zum Wapelbad ist da",
       template: "wapelbad-confirm",
-      replyTo: "skifreunde@wiesenhuette.de",
+      replyTo: "skifreunde-gt@wiesenhuette.de",
       react: WapelbadConfirmEmail({ name, persons, grill }),
     });
   } catch (e) {

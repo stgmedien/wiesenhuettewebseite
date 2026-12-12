@@ -81,7 +81,7 @@ export default function WapelbadConfirmEmail({ name, persons, grill }: Props) {
           <Text style={muted}>
             Sollte das Treffen wetterbedingt ausfallen oder verschoben werden,
             melden wir uns rechtzeitig per E-Mail. Fragen? Einfach auf diese Mail
-            antworten oder an skifreunde@wiesenhuette.de schreiben.
+            antworten oder an skifreunde-gt@wiesenhuette.de schreiben.
           </Text>
         </Container>
       </Body>
