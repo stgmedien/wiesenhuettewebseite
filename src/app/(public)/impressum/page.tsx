@@ -41,7 +41,7 @@ export default async function Impressum() {
         <Block title="Kontakt">
           <p>
             <strong>E-Mail:</strong>{" "}
-            <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a>
+            <a href="mailto:skifreunde-gt@wiesenhuette.de">skifreunde-gt@wiesenhuette.de</a>
             <br />
             <strong>Buchungen:</strong> nur online über <Link href="/buchen">diese Webseite</Link>
             <br />

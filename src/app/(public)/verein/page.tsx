@@ -130,7 +130,7 @@ const COPY: Record<Locale, Copy> = {
       trainerName: "Alexandra Lütgert",
       schnupperNote:
         "Einmal reinschnuppern? Sprecht uns an — wir melden Euch an:",
-      ctaMail: "skifreunde@wiesenhuette.de",
+      ctaMail: "skifreunde-gt@wiesenhuette.de",
     },
     events: {
       eyebrow: "Vereinsveranstaltungen",
@@ -215,7 +215,7 @@ const COPY: Record<Locale, Copy> = {
       trainerLabel: "Instructor",
       trainerName: "Alexandra Lütgert",
       schnupperNote: "Want to try it out? Just get in touch — we'll sign you up:",
-      ctaMail: "skifreunde@wiesenhuette.de",
+      ctaMail: "skifreunde-gt@wiesenhuette.de",
     },
     events: {
       eyebrow: "Club events",
@@ -298,7 +298,7 @@ const COPY: Record<Locale, Copy> = {
       trainerLabel: "Sportleidster",
       trainerName: "Alexandra Lütgert",
       schnupperNote: "Eén keer komen kijken? Spreek ons aan — wij schrijven je in:",
-      ctaMail: "skifreunde@wiesenhuette.de",
+      ctaMail: "skifreunde-gt@wiesenhuette.de",
     },
     events: {
       eyebrow: "Verenigingsevenementen",
@@ -633,7 +633,7 @@ export default async function VereinPage() {
                 cta={c.member.ctaBox}
               />
               <a
-                href="mailto:skifreunde@wiesenhuette.de"
+                href="mailto:skifreunde-gt@wiesenhuette.de"
                 className="inline-flex items-center px-5 py-2.5 rounded-full text-sm font-semibold no-underline border border-[var(--color-wh-snow)]/40 text-[var(--color-wh-snow)]/85 hover:bg-[var(--color-wh-snow)]/10"
               >
                 {c.member.ctaBox.ctaMail}
