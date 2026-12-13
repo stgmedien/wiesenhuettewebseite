@@ -449,9 +449,11 @@ const recordPaymentSchema = z.object({
   confirmAndNotify: z.boolean().optional(),
   // Tag des Geldeingangs (YYYY-MM-DD) laut Kontoauszug — leer = heute.
   receivedOn: z.string().optional(),
+  // Rückfrage „mehr bezahlt als berechnet“ wurde bestätigt.
+  allowOverpay: z.boolean().optional(),
 });
 
-export type RecordPaymentResult = { ok: true } | { ok: false; error: string };
+export type RecordPaymentResult = { ok: true } | { ok: false; error: string; overpay?: true };
 
 export async function recordManualPayment(
   raw: z.infer<typeof recordPaymentSchema>
@@ -513,6 +515,18 @@ export async function recordManualPayment(
     revalidatePath(`/m/buchungen/${data.bookingId}`);
     revalidatePath("/m/dashboard");
     return { ok: true };
+  }
+
+  // Doppelte Erfassung abfangen: Finns Überweisung stand schon über den Knopf
+  // „Rest per Überweisung“ in der Buchung und wurde hier noch einmal
+  // eingetragen — 3.509,40 € statt 2.180,20 € (WH-2026-9697, 12/2026).
+  const dueCents = b.subtotalCents + b.depositCents + b.kurtaxeCents;
+  if (!isAltRest && !data.allowOverpay && dueCents > 0 && b.paidCents + amountCents > dueCents) {
+    return {
+      ok: false,
+      overpay: true,
+      error: `Damit wären ${formatEuro(b.paidCents + amountCents)} bezahlt, berechnet sind aber nur ${formatEuro(dueCents)}. Bereits verbucht: ${formatEuro(b.paidCents)}. Vielleicht ist diese Zahlung schon eingetragen.`,
+    };
   }
 
   // Preset "Altsystem-Restzahlung": offener Marker für den T-14-Cron —
@@ -636,7 +650,8 @@ export async function confirmManualFinalPayment(
   if (originalRestRow) {
     await db
       .update(payments)
-      .set({ status: "erhalten", method, receivedAt })
+      // Betrag = nur Rest-Miete; Kaution/Kurtaxe bekommen eigene Zeilen.
+      .set({ status: "erhalten", method, receivedAt, amountCents: rentRemainderCents })
       .where(eq(payments.id, originalRestRow.id));
   } else {
     await db.insert(payments).values({
@@ -783,6 +798,11 @@ const editPaymentSchema = z.object({
   status: z.enum(["offen", "erhalten", "fehlgeschlagen", "erstattet"]),
   amountEuros: z.coerce.number().positive().max(100000),
   method: z.string().min(1).max(80),
+  // Tag des Geldeingangs (YYYY-MM-DD) laut Kontoauszug — nur bei "erhalten".
+  receivedOn: z.string().optional(),
+  // Anzahlung einer noch offenen Buchung eingegangen → Buchung bestätigen und
+  // dieselbe Automatik auslösen wie bei einer Online-Zahlung.
+  confirmAndNotify: z.boolean().optional(),
 });
 
 /** Beitrag einer Zahlungszeile zu paidCents (nur erhaltene Einnahmen zählen). */
@@ -814,6 +834,18 @@ export async function editPayment(
   const oldContrib = paidContribution(p.kind, p.status, p.amountCents);
   const newContrib = paidContribution(data.kind, data.status, amountCents);
 
+  let receivedAt: Date | null = null;
+  if (data.status === "erhalten") {
+    if (data.receivedOn) {
+      const parsedDate = parseReceivedOn(data.receivedOn);
+      if (!(parsedDate instanceof Date)) return { ok: false, error: parsedDate.error };
+      receivedAt = parsedDate;
+    } else {
+      receivedAt = p.receivedAt ?? new Date();
+    }
+  }
+  const receivedLabel = receivedAt?.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
+
   await db
     .update(payments)
     .set({
@@ -821,9 +853,9 @@ export async function editPayment(
       status: data.status,
       amountCents,
       method: data.method.trim(),
-      // Zahlungsdatum konsistent halten: bei "erhalten" bestehendes Datum
-      // behalten (oder jetzt setzen), sonst leeren.
-      receivedAt: data.status === "erhalten" ? (p.receivedAt ?? new Date()) : null,
+      // Zahlungsdatum: eingetragener Eingangstag, sonst bestehendes Datum;
+      // alles außer "erhalten" hat keins.
+      receivedAt,
     })
     .where(eq(payments.id, data.paymentId));
 
@@ -840,11 +872,65 @@ export async function editPayment(
     what:
       `Zahlung korrigiert: ${formatEuro(p.amountCents)}/${p.status}/${p.method ?? "—"} → ` +
       `${formatEuro(amountCents)}/${data.status}/${data.method.trim()}` +
+      (receivedLabel ? ` · eingegangen am ${receivedLabel}` : "") +
       (newPaid !== b.paidCents ? ` · Bezahlt-Summe ${formatEuro(b.paidCents)} → ${formatEuro(newPaid)}` : ""),
     bookingId: b.id,
   });
 
+  if (
+    data.confirmAndNotify &&
+    data.status === "erhalten" &&
+    (data.kind === "anzahlung" || data.kind === "vollzahlung")
+  ) {
+    const r = await confirmReceivedDeposit(b.id);
+    if (!r.ok) return { ok: false, error: `Zahlung gespeichert, aber: ${r.error}` };
+  }
+
   revalidatePath(`/m/buchungen/${b.id}`);
+  revalidatePath("/m/dashboard");
+  return { ok: true };
+}
+
+/**
+ * Anzahlung steht schon als "erhalten" in der Buchung, der Status ist aber
+ * noch offen (Dana 12/2026, WH-2026-2648: Zahlung per Stift-Symbol korrigiert,
+ * danach passierte nichts). Holt Status, Rechnung, Bestätigung + Mietvertrag
+ * und die Info an den Hüttenwart nach.
+ */
+export async function confirmReceivedDeposit(
+  bookingId: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  let session: Awaited<ReturnType<typeof requireManager>>;
+  try {
+    session = await requireManager();
+  } catch {
+    return { ok: false, error: "Nicht autorisiert" };
+  }
+  const b = (await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1))[0];
+  if (!b) return { ok: false, error: "Buchung nicht gefunden." };
+  if (b.status !== "angefragt" && b.status !== "bestaetigt") {
+    return { ok: false, error: `Die Buchung ist bereits „${b.status}“.` };
+  }
+  const received = (await db.select().from(payments).where(eq(payments.bookingId, b.id))).some(
+    (p) => p.status === "erhalten" && (p.kind === "anzahlung" || p.kind === "vollzahlung")
+  );
+  if (!received || b.paidCents <= 0) {
+    return { ok: false, error: "Es ist noch keine Anzahlung als erhalten verbucht." };
+  }
+  try {
+    await confirmDepositPayment({
+      bookingId: b.id,
+      amountCents: b.paidCents,
+      source: session.user?.name ?? session.user?.email ?? "Manager",
+      stripePaymentIntentId: b.stripePaymentIntentId,
+      sendInternalNotice: false,
+      paymentAlreadyRecorded: true,
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Bestätigung fehlgeschlagen." };
+  }
+  revalidatePath(`/m/buchungen/${b.id}`);
+  revalidatePath("/m/buchungen");
   revalidatePath("/m/dashboard");
   return { ok: true };
 }

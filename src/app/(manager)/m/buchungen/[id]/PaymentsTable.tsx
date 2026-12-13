@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { parseEuroInput } from "@/lib/utils";
 import { Pencil } from "lucide-react";
 import { editPayment } from "./actions";
+import { isInclusiveRest } from "@/lib/payment-markers";
+import { todayBerlinIso } from "@/lib/manual-final-payment";
 
 export type PaymentRow = {
   id: string;
@@ -13,6 +15,8 @@ export type PaymentRow = {
   status: string;
   amountCents: number;
   dateLabel: string;
+  /** Tag des Geldeingangs (YYYY-MM-DD, Berlin) — null, solange nicht erhalten. */
+  receivedIso: string | null;
 };
 
 const KINDS = [
@@ -41,14 +45,16 @@ const inputCls =
 
 export function PaymentsTable({
   rows,
+  bookingStatus,
   restExtras,
 }: {
   rows: PaymentRow[];
+  bookingStatus: string;
   /**
    * Kaution/Kurtaxe, die zusammen mit der noch offenen Restzahlung fällig
-   * werden (T-14-Abbuchung bzw. Überweisung). Die Restzahlungs-Zeile selbst
-   * enthält nur die Rest-Miete — ohne diesen Hinweis sah der offene Betrag
-   * zu niedrig aus.
+   * werden (T-14-Abbuchung bzw. Überweisung). Bei Stripe enthält die Zeile
+   * nur die Rest-Miete, bei Überweisungen schon den Gesamtbetrag
+   * (isInclusiveRest) — dann nur aufschlüsseln, nicht aufschlagen.
    */
   restExtras?: { kautionCents: number; kurtaxeCents: number };
 }) {
@@ -81,9 +87,13 @@ export function PaymentsTable({
                   restExtras &&
                   restExtras.kautionCents + restExtras.kurtaxeCents > 0 && (
                     <div className="text-xs font-normal text-[var(--color-wh-fg-muted)] whitespace-nowrap">
-                      fällig gesamt{" "}
-                      {eur(p.amountCents + restExtras.kautionCents + restExtras.kurtaxeCents)}
-                      <br />
+                      {!isInclusiveRest(p.method) && (
+                        <>
+                          fällig gesamt{" "}
+                          {eur(p.amountCents + restExtras.kautionCents + restExtras.kurtaxeCents)}
+                          <br />
+                        </>
+                      )}
                       inkl.{" "}
                       {[
                         restExtras.kautionCents > 0 && `${eur(restExtras.kautionCents)} Kaution`,
@@ -113,6 +123,7 @@ export function PaymentsTable({
         <EditPaymentCard
           key={editId}
           row={rows.find((r) => r.id === editId)!}
+          bookingStatus={bookingStatus}
           onClose={() => setEditId(null)}
         />
       )}
@@ -120,14 +131,30 @@ export function PaymentsTable({
   );
 }
 
-function EditPaymentCard({ row, onClose }: { row: PaymentRow; onClose: () => void }) {
+function EditPaymentCard({
+  row,
+  bookingStatus,
+  onClose,
+}: {
+  row: PaymentRow;
+  bookingStatus: string;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [kind, setKind] = useState(row.kind);
   const [status, setStatus] = useState(row.status);
   const [amount, setAmount] = useState((row.amountCents / 100).toFixed(2).replace(".", ","));
   const [method, setMethod] = useState(row.method ?? "");
+  const [receivedOn, setReceivedOn] = useState(row.receivedIso ?? todayBerlinIso());
+  const [confirmAndNotify, setConfirmAndNotify] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
+
+  const received = status === "erhalten";
+  const canConfirm =
+    received &&
+    (kind === "anzahlung" || kind === "vollzahlung") &&
+    (bookingStatus === "angefragt" || bookingStatus === "bestaetigt");
 
   const save = () => {
     setErr(null);
@@ -140,6 +167,10 @@ function EditPaymentCard({ row, onClose }: { row: PaymentRow; onClose: () => voi
       setErr("Bitte eine Methode angeben.");
       return;
     }
+    if (received && !receivedOn) {
+      setErr("Bitte das Datum des Geldeingangs angeben.");
+      return;
+    }
     start(async () => {
       const r = await editPayment({
         paymentId: row.id,
@@ -147,6 +178,9 @@ function EditPaymentCard({ row, onClose }: { row: PaymentRow; onClose: () => voi
         status: status as "offen" | "erhalten" | "fehlgeschlagen" | "erstattet",
         amountEuros: amt,
         method: method.trim(),
+        // Unverändertes Datum nicht mitschicken (behält die genaue Uhrzeit).
+        receivedOn: received && receivedOn !== row.receivedIso ? receivedOn : undefined,
+        confirmAndNotify: canConfirm && confirmAndNotify,
       });
       if (r.ok) {
         onClose();
@@ -202,7 +236,35 @@ function EditPaymentCard({ row, onClose }: { row: PaymentRow; onClose: () => voi
             className={inputCls}
           />
         </label>
+        {received && (
+          <label className="block">
+            <span className="block text-xs text-[var(--color-wh-fg-muted)] mb-1">Eingegangen am</span>
+            <input
+              type="date"
+              value={receivedOn}
+              max={todayBerlinIso()}
+              onChange={(e) => setReceivedOn(e.target.value)}
+              className={inputCls}
+            />
+          </label>
+        )}
       </div>
+
+      {canConfirm && (
+        <label className="flex items-start gap-2.5 mt-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={confirmAndNotify}
+            onChange={(e) => setConfirmAndNotify(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-[var(--color-wh-deep-green)]"
+          />
+          <span className="text-[13px] leading-snug text-[var(--color-wh-black)]">
+            <strong>Buchung bestätigen und Mails senden</strong> — setzt die Buchung auf „Anzahlung
+            erhalten“, erstellt die Rechnung und schickt dem Gast Bestätigung + Mietvertrag und Toni
+            die Info zur neuen Buchung.
+          </span>
+        </label>
+      )}
 
       <p className="text-[12px] text-[var(--color-wh-fg-muted)] mt-2">
         Nur erhaltene Einnahmen zählen zur Bezahlt-Summe — bei Statuswechsel wird sie automatisch angepasst.

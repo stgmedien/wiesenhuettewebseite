@@ -40,7 +40,7 @@ export function ManualPaymentForm({
     (kind === "anzahlung" || kind === "vollzahlung") &&
     (bookingStatus === "angefragt" || bookingStatus === "bestaetigt");
 
-  const submit = () => {
+  const submit = (allowOverpay = false) => {
     setErr(null);
     const amt = parseEuroInput(amount);
     if (!amt || amt <= 0) {
@@ -60,6 +60,7 @@ export function ManualPaymentForm({
         altsystemRest: altRest,
         confirmAndNotify: canConfirmAndNotify && confirmAndNotify,
         receivedOn: altRest ? undefined : receivedOn,
+        allowOverpay,
       });
       if (r.ok) {
         setOpen(false);
@@ -68,6 +69,8 @@ export function ManualPaymentForm({
         setConfirmAndNotify(false);
         setReceivedOn(todayBerlinIso());
         router.refresh();
+      } else if (r.overpay) {
+        if (window.confirm(`${r.error}\n\nTrotzdem zusätzlich erfassen?`)) submit(true);
       } else {
         setErr(r.error);
       }
@@ -185,7 +188,7 @@ export function ManualPaymentForm({
       <div className="flex gap-2 mt-3">
         <button
           type="button"
-          onClick={submit}
+          onClick={() => submit()}
           disabled={pending}
           className="inline-flex items-center justify-center h-10 px-5 rounded-[var(--radius-btn)] bg-[var(--color-wh-deep-green)] text-[var(--color-wh-snow)] text-sm font-semibold hover:bg-[var(--color-wh-green)] transition-colors cursor-pointer disabled:opacity-50"
         >

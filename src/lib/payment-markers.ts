@@ -14,6 +14,14 @@ export const MANUAL_REST_MARKER = "Altsystem-Restzahlung @T-14";
 export const MANUAL_REST_SENT_MARKER = "Altsystem-Restzahlung gesendet";
 
 /**
+ * Offene Zeilen mit diesen Markern enthalten den GESAMTEN Restbetrag: Miete,
+ * Kaution und Kurtaxe (so legen es die Überweisungs-Buchung, das Umbuchen und
+ * die Altsystem-Erfassung an). Stripe-Restzahlungen enthalten nur die Miete.
+ */
+export const isInclusiveRest = (method?: string | null): boolean =>
+  method === MANUAL_REST_MARKER || method === MANUAL_REST_SENT_MARKER;
+
+/**
  * Stripe-Banküberweisung (customer_balance): Checkout ist abgeschlossen,
  * aber das Geld ist noch nicht eingegangen (SEPA dauert 1–3 Werktage).
  * Der Marker hält die Buchung sichtbar "in Zahlung" und schützt sie vor dem
