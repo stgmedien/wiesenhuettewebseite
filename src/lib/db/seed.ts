@@ -20,7 +20,6 @@ import { db } from "./index";
 import { users, customers, bookings, payments, activityLog } from "./schema";
 import { eq } from "drizzle-orm";
 import { calculatePrice } from "../pricing";
-import { generateBookingNumber } from "../utils";
 
 const MANAGER_EMAIL = "jonathan@stg-medien.com";
 const MANAGER_PASS = process.env.MANAGER_INITIAL_PASSWORD ?? process.env.SMTP_PASSWORD ?? "ChangeMe123!";

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  *
  * `t` ist ein Anti-Enumeration-Token (Anfang der Buchungs-UUID, nur dem
  * Gast über die cancel_url bekannt): Buchungsnummern sind erratbar
- * (WH-JJJJ-1000…9999), und ohne Token könnte jeder fremde, noch unbezahlte
+ * (WH-JJJJ-MMTT nach Anreisetag), und ohne Token könnte jeder fremde, noch unbezahlte
  * Buchungen durch Ausprobieren stornieren.
  */
 export async function GET(req: NextRequest) {
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("t") ?? "";
   const target = new URL("/buchen/abbruch", req.nextUrl.origin);
 
-  if (/^WH-\d{4}-\d{4}$/.test(bn) && /^[0-9a-f]{8}$/.test(token)) {
+  if (/^WH-\d{4}-\d{4}(-\d{1,3})?$/.test(bn) && /^[0-9a-f]{8}$/.test(token)) {
     try {
       const released = await releaseAbortedBooking(bn, token);
       if (released) target.searchParams.set("freigegeben", "1");

@@ -32,7 +32,8 @@ import { BOOKING_BLOCKS_TAG, isRangeAvailable } from "@/lib/availability";
 import { calculatePrice, validateBookingInput, type Persons } from "@/lib/pricing";
 import { resolveTariffs } from "@/lib/pricing-tariffs";
 import { createInvoiceForBooking } from "@/lib/invoice";
-import { generateBookingNumber, formatDateLong } from "@/lib/utils";
+import { nextBookingNumber } from "@/lib/booking-number";
+import { formatDateLong } from "@/lib/utils";
 
 async function requireManager() {
   const session = await auth();
@@ -167,7 +168,7 @@ export async function rebookBooking(raw: z.infer<typeof schema>): Promise<Rebook
     bookerIsMember: old.bookerIsMember,
   });
 
-  const newBookingNumber = generateBookingNumber();
+  const newBookingNumber = await nextBookingNumber(newArrival);
   const who = session.user?.name ?? session.user?.email ?? "Manager";
 
   const result = await db.transaction(async (tx) => {

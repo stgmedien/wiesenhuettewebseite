@@ -35,12 +35,6 @@ export const toLocalIso = (d: Date): string => {
   return `${y}-${m}-${day}`;
 };
 
-export const generateBookingNumber = (): string => {
-  const year = new Date().getFullYear();
-  const rand = Math.floor(Math.random() * 9000) + 1000;
-  return `WH-${year}-${rand}`;
-};
-
 // Ganze Tage von heute (lokale Mitternacht) bis zum gegebenen ISO-Datum
 // ("YYYY-MM-DD"). Lokale Datums-Komponenten vermeiden den UTC-Off-by-one.
 // Wird sowohl client- als auch serverseitig genutzt (z. B. Schul-Aufschub).

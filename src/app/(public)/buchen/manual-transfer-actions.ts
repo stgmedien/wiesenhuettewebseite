@@ -41,7 +41,8 @@ import {
 } from "@/lib/discount";
 import { resolveTariffs } from "@/lib/pricing-tariffs";
 import { calculatePrice, validateBookingInput, formatEuro, type Persons } from "@/lib/pricing";
-import { generateBookingNumber, formatDateLong, daysUntilLocalDate } from "@/lib/utils";
+import { nextBookingNumber } from "@/lib/booking-number";
+import { formatDateLong, daysUntilLocalDate } from "@/lib/utils";
 import { CURRENT_HAUSORDNUNG_VERSION } from "@/lib/hausordnung";
 import { MANUAL_REST_MARKER } from "@/lib/payment-markers";
 import { CLUB_BANK_DETAILS } from "@/lib/bank-details";
@@ -265,7 +266,7 @@ export async function createManualTransferBooking(raw: unknown): Promise<ManualT
     bookerIsMember: data.bookerIsMember,
   });
   const totalPersons = breakdown.totalPersons;
-  const bookingNumber = generateBookingNumber();
+  const bookingNumber = await nextBookingNumber(data.arrival);
 
   // Customer-Resolution + Auto-Account-Creation -- identisch zu
   // createBookingAndCheckout (actions.ts).
