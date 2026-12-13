@@ -449,9 +449,11 @@ const recordPaymentSchema = z.object({
   confirmAndNotify: z.boolean().optional(),
   // Tag des Geldeingangs (YYYY-MM-DD) laut Kontoauszug — leer = heute.
   receivedOn: z.string().optional(),
+  // Rückfrage „mehr bezahlt als berechnet“ wurde bestätigt.
+  allowOverpay: z.boolean().optional(),
 });
 
-export type RecordPaymentResult = { ok: true } | { ok: false; error: string };
+export type RecordPaymentResult = { ok: true } | { ok: false; error: string; overpay?: true };
 
 export async function recordManualPayment(
   raw: z.infer<typeof recordPaymentSchema>
@@ -513,6 +515,18 @@ export async function recordManualPayment(
     revalidatePath(`/m/buchungen/${data.bookingId}`);
     revalidatePath("/m/dashboard");
     return { ok: true };
+  }
+
+  // Doppelte Erfassung abfangen: Finns Überweisung stand schon über den Knopf
+  // „Rest per Überweisung“ in der Buchung und wurde hier noch einmal
+  // eingetragen — 3.509,40 € statt 2.180,20 € (WH-2026-9697, 12/2026).
+  const dueCents = b.subtotalCents + b.depositCents + b.kurtaxeCents;
+  if (!isAltRest && !data.allowOverpay && dueCents > 0 && b.paidCents + amountCents > dueCents) {
+    return {
+      ok: false,
+      overpay: true,
+      error: `Damit wären ${formatEuro(b.paidCents + amountCents)} bezahlt, berechnet sind aber nur ${formatEuro(dueCents)}. Bereits verbucht: ${formatEuro(b.paidCents)}. Vielleicht ist diese Zahlung schon eingetragen.`,
+    };
   }
 
   // Preset "Altsystem-Restzahlung": offener Marker für den T-14-Cron —
