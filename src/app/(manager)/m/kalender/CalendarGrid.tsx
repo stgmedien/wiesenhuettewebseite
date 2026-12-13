@@ -50,6 +50,8 @@ type Event = {
   departure: string;
   persons: number;
   title: string;
+  /** Ausnahmsweise spätere Abreise ("HH:MM"). */
+  lateDeparture: string | null;
 };
 
 export const CalendarGrid = ({
@@ -165,6 +167,7 @@ export const CalendarGrid = ({
           <span className="inline-block w-3.5 h-3.5 rounded bg-[var(--color-wh-green-soft)] border border-[var(--color-wh-green)]/40" />
           Freigegeben (buchbar)
         </span>
+        <span className="inline-flex items-center gap-1.5">🕓 Spätere Abreise</span>
         <span className="inline-flex items-center gap-1.5">🧹 Putzteam (✓ zugesagt, ? angefragt)</span>
         <span className="inline-flex items-center gap-1.5">
           <span
@@ -264,8 +267,9 @@ export const CalendarGrid = ({
                       background: STATUS_COLOR[e.status] ?? "#EFE6D8",
                       color: STATUS_FG[e.status] ?? "#8A5A38",
                     }}
-                    title={`${e.title} · ${e.persons} P · ${e.bookingNumber}`}
+                    title={`${e.title} · ${e.persons} P · ${e.bookingNumber}${e.lateDeparture ? ` · Abreise ${e.lateDeparture} Uhr` : ""}`}
                   >
+                    {e.lateDeparture && e.departure === iso ? `🕓 ${e.lateDeparture} · ` : ""}
                     {e.title}
                   </Link>
                 ))}

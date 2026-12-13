@@ -161,6 +161,14 @@ export const AUTOMATIC_MAIL_TEMPLATES: AutomaticMailTemplate[] = [
     file: "src/app/(manager)/m/buchungen/[id]/putz-actions.ts",
   },
   {
+    key: "late_departure",
+    label: "Spätere Abreise — Putzteam + Toni",
+    category: "Buchung — Hüttenservice/intern",
+    trigger: "Manuell in der Buchung (Kasten „Abreisezeit“), wenn eine spätere Abreise eingetragen, geändert oder aufgehoben wird und „per Mail informieren“ angehakt ist.",
+    audience: "Toni Klauke + E-Mail-Adresse des Putzteams",
+    file: "src/app/(manager)/m/buchungen/[id]/late-departure-actions.ts",
+  },
+  {
     key: "putztermin_reminder",
     label: "Erinnerung Putztermin — Fremdfirma",
     category: "Buchung — Hüttenservice/intern",

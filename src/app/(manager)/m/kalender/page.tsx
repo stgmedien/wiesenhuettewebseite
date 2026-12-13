@@ -6,6 +6,7 @@ import { getSiteSettings } from "@/lib/settings";
 import { getReleasedChangeoverDates, getReleasedCleaningDates } from "@/lib/cleaning-overrides";
 import { isReservation, sperrzeitLabel } from "@/lib/reservation";
 import { listCleaningForRange } from "@/lib/putz";
+import { listLateDepartures } from "@/lib/late-departure";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kalender · Wiesenhütte Manager" };
@@ -45,8 +46,17 @@ export default async function CalendarPage({ searchParams }: Props) {
       )
     );
 
+  // Spätere Abreisen — fehlt die Tabelle noch, bleibt der Kalender wie bisher.
+  let lateTimes = new Map<string, string>();
+  try {
+    lateTimes = await listLateDepartures(list.map((b) => b.id));
+  } catch (err) {
+    console.error("[kalender] Spätere Abreisen konnten nicht geladen werden:", err);
+  }
+
   const events = list.map((b) => ({
     id: b.id,
+    lateDeparture: lateTimes.get(b.id) ?? null,
     bookingNumber: b.bookingNumber,
     // Reservierungen bekommen im Kalender eine eigene Farbe.
     status: isReservation(b) ? "reserviert" : b.status,
