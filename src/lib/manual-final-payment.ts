@@ -1,4 +1,5 @@
 import { restLeadDaysFor } from "@/lib/booking-kind";
+import { isInclusiveRest } from "@/lib/payment-markers";
 
 // =============================================================
 // Gemeinsame Berechnung für den Knopf "Restzahlung + Kaution + Kurtaxe per
@@ -44,15 +45,23 @@ export function openFinalPayment(b: BookingLike, pmts: PaymentLike[]): OpenFinal
   const autoChargeAttempted = attempts.some((p) => p.status !== "fehlgeschlagen");
   const autoChargeFailed = !autoChargeAttempted && attempts.length > 0;
   const openRestRow = rest.find((p) => p.status === "offen");
-  const rentRemainderCents = openRestRow
+  let rentRemainderCents = openRestRow
     ? openRestRow.amountCents
     : Math.max(0, b.subtotalCents - Math.min(b.paidCents, b.subtotalCents));
-  const kautionCents = pmts.some((p) => p.kind === "kaution" && p.status === "erhalten")
+  let kautionCents = pmts.some((p) => p.kind === "kaution" && p.status === "erhalten")
     ? 0
     : b.depositCents;
-  const kurtaxeCents = pmts.some((p) => p.kind === "kurtaxe" && p.status === "erhalten")
+  let kurtaxeCents = pmts.some((p) => p.kind === "kurtaxe" && p.status === "erhalten")
     ? 0
     : b.kurtaxeCents;
+  // Überweisungs-/Altsystem-Zeile ist schon der Gesamtbetrag → aufteilen statt
+  // Kaution und Kurtaxe ein zweites Mal aufzuschlagen (Leonie 12/2026).
+  if (openRestRow && isInclusiveRest(openRestRow.method)) {
+    const total = openRestRow.amountCents;
+    kautionCents = Math.min(kautionCents, total);
+    kurtaxeCents = Math.min(kurtaxeCents, total - kautionCents);
+    rentRemainderCents = total - kautionCents - kurtaxeCents;
+  }
   return {
     restAlreadyReceived,
     autoChargeAttempted,

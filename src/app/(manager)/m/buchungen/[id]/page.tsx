@@ -12,6 +12,7 @@ import { ManualAutomationButtons } from "./ManualAutomationButtons";
 import { TransferRequestMailButton } from "./TransferRequestMailButton";
 import { openFinalPayment, restDueDateIso } from "@/lib/manual-final-payment";
 import { DepositBox } from "./DepositBox";
+import { ConfirmReceivedDepositButton } from "./ConfirmReceivedDepositButton";
 import { DEPOSIT_RELEASE_METHOD } from "@/lib/deposit-release";
 import { AvsCheckinForm } from "./AvsCheckinForm";
 import { AVS_SWITCH_AT } from "@/lib/avs";
@@ -155,6 +156,11 @@ export default async function BookingDetail({ params }: Props) {
     }
   }
   const finalOpen = openFinalPayment(b, pmts);
+  // Anzahlung verbucht, Buchung aber noch offen → Bestätigung nachholen.
+  const depositReceivedButOpen =
+    (b.status === "angefragt" || b.status === "bestaetigt") &&
+    b.paidCents > 0 &&
+    pmts.some((p) => p.status === "erhalten" && (p.kind === "anzahlung" || p.kind === "vollzahlung"));
   const openDepositRelease = pmts.find(
     (p) => p.kind === "rueckerstattung" && p.status === "offen" && p.method === DEPOSIT_RELEASE_METHOD
   );
@@ -329,6 +335,7 @@ export default async function BookingDetail({ params }: Props) {
               <div className="text-[var(--color-wh-fg-muted)] text-sm">Noch keine Zahlung erfasst.</div>
             ) : (
               <PaymentsTable
+                bookingStatus={b.status}
                 restExtras={{
                   // Wie beim T-14-Einzug: nur, was noch nicht als erhalten verbucht ist.
                   kautionCents: pmts.some((p) => p.kind === "kaution" && p.status === "erhalten")
@@ -350,10 +357,14 @@ export default async function BookingDetail({ params }: Props) {
                     ? new Date(p.receivedAt)
                     : new Date(p.createdAt)
                   ).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" }),
+                  receivedIso: p.receivedAt
+                    ? new Date(p.receivedAt).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+                    : null,
                 }))}
               />
             )}
-            {b.paymentMode === "manual_transfer" && b.status === "angefragt" && (
+            {depositReceivedButOpen && <ConfirmReceivedDepositButton bookingId={b.id} />}
+            {b.paymentMode === "manual_transfer" && b.status === "angefragt" && !depositReceivedButOpen && (
               <TransferRequestMailButton bookingId={b.id} />
             )}
             <ManualPaymentForm bookingId={b.id} bookingStatus={b.status} />
@@ -421,6 +432,7 @@ export default async function BookingDetail({ params }: Props) {
                 guestEmail={customer.email}
                 lastSentAt={avsLastSentAt}
                 lastSentKind={avsLastSentKind}
+                arrivalIso={b.arrival}
               />
               <KurkartenUploadForm
                 bookingId={b.id}

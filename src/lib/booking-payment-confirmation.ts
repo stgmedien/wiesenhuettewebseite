@@ -13,7 +13,7 @@
 
 import { hasMinTenPercentStorno } from "@/lib/pricing";
 import { isOrgBooking, restLeadDaysFor } from "@/lib/booking-kind";
-import { MANUAL_REST_MARKER } from "@/lib/payment-markers";
+import { MANUAL_REST_MARKER, isInclusiveRest } from "@/lib/payment-markers";
 import { db } from "@/lib/db";
 import { bookings, customers, payments, activityLog } from "@/lib/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
@@ -75,7 +75,13 @@ export function buildBookingConfirmedEmailProps(params: {
   const prepayment =
     firstPayment?.amountCents ??
     Math.round((subtotal * prepayPercentForBooking(booking)) / 100);
-  const remainder = restRow?.amountCents ?? subtotal - prepayment;
+  // Überweisungs-Zeilen enthalten Kaution + Kurtaxe schon — der Vertrag schlägt
+  // beides selbst auf, hier also nur die Rest-Miete übergeben.
+  const remainder = restRow
+    ? isInclusiveRest(restRow.method)
+      ? Math.max(0, restRow.amountCents - booking.depositCents - booking.kurtaxeCents)
+      : restRow.amountCents
+    : subtotal - prepayment;
   const restLead = restLeadDaysFor(booking);
   const restDueIso = isoMinusDays(booking.arrival, restLead);
   return {
@@ -280,6 +286,9 @@ export type ConfirmDepositParams = {
   fallbackPaymentKind?: "anzahlung" | "vollzahlung";
   /** Tag des Geldeingangs (manuelle Erfassung mit Überweisungsdatum). Standard: jetzt. */
   receivedAt?: Date;
+  /** Die Zahlung steht schon als "erhalten" in der Buchung — keine (zweite)
+   * Zeile anlegen, nur Status setzen und Folge-Automatik auslösen. */
+  paymentAlreadyRecorded?: boolean;
 };
 
 /**
@@ -301,6 +310,7 @@ export async function confirmDepositPayment(params: ConfirmDepositParams): Promi
     fallbackPaymentMethod = "Manuell bestätigt",
     fallbackPaymentKind = "anzahlung",
     receivedAt = new Date(),
+    paymentAlreadyRecorded = false,
   } = params;
 
   const booking = (await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1))[0];
@@ -326,7 +336,9 @@ export async function confirmDepositPayment(params: ConfirmDepositParams): Promi
         inArray(payments.kind, ["anzahlung", "vollzahlung", "kaution"])
       )
     );
-  if (openDepositRows.length > 0) {
+  if (paymentAlreadyRecorded) {
+    // Zeile existiert bereits — nichts zu tun.
+  } else if (openDepositRows.length > 0) {
     await db
       .update(payments)
       .set({ status: "erhalten", receivedAt, stripePaymentIntentId })

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Loader2, Mail, Check } from "lucide-react";
+import { daysUntilLocalDate } from "@/lib/utils";
 import { sendAvsCheckinLink } from "./actions";
 
 type Props = {
@@ -12,12 +13,17 @@ type Props = {
   lastSentAt: string | null;
   /** Art des letzten Versands (AVS-Umstellung 27.11.2026). */
   lastSentKind: "alt" | "neu" | "neu-umstellung" | null;
+  /** Anreise (YYYY-MM-DD) — Rückfrage, wenn sie noch weit weg ist. */
+  arrivalIso: string;
 };
+
+/** Ab so vielen Tagen bis zur Anreise wird nachgefragt (Links gehen sonst ca. 5 Wochen vorher raus). */
+const FAR_AWAY_DAYS = 90;
 
 const inputCls =
   "w-full rounded-lg border border-[var(--color-wh-winter-grey)] bg-white px-3 py-2 text-sm font-mono focus:border-[var(--color-wh-deep-green)] focus:outline-none";
 
-export function AvsCheckinForm({ bookingId, guestEmail, lastSentAt, lastSentKind }: Props) {
+export function AvsCheckinForm({ bookingId, guestEmail, lastSentAt, lastSentKind, arrivalIso }: Props) {
   const [link, setLink] = useState("");
   // Wer schon einen (alten) Link bekommen hat, bekommt nach der AVS-
   // Systemumstellung (11/2026) die Mail mit Erklärung + Entschuldigung.
@@ -28,6 +34,18 @@ export function AvsCheckinForm({ bookingId, guestEmail, lastSentAt, lastSentKind
   const router = useRouter();
 
   const submit = () => {
+    // Derselbe Gast kann mehrere Buchungen haben — der Link für Januar 2027
+    // landete so bei der Buchung für Januar 2028 (Leonie, 12/2026).
+    const days = daysUntilLocalDate(arrivalIso);
+    if (days > FAR_AWAY_DAYS) {
+      const [y, m, d] = arrivalIso.split("-");
+      if (
+        !window.confirm(
+          `Die Anreise dieser Buchung ist erst am ${d}.${m}.${y} (in ${days} Tagen).\n\nIst das wirklich die richtige Buchung?`
+        )
+      )
+        return;
+    }
     setError(null);
     start(async () => {
       const res = await sendAvsCheckinLink({ bookingId, link, reissue });
