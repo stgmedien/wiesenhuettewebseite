@@ -8,7 +8,7 @@ import { calculatePrice, validateBookingInput } from "@/lib/pricing";
 import { isRangeAvailable } from "@/lib/availability";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
-import { generateBookingNumber } from "@/lib/utils";
+import { nextBookingNumber } from "@/lib/booking-number";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { BOOKING_BLOCKS_TAG } from "@/lib/availability";
 import { isReservation, sperrzeitLabel } from "@/lib/reservation";
@@ -148,7 +148,7 @@ export async function createManualBooking(formData: FormData): Promise<{ ok: boo
     console.error("[manual-booking] Gastkonto anlegen fehlgeschlagen (non-blocking):", err);
   }
 
-  const bookingNumber = generateBookingNumber();
+  const bookingNumber = await nextBookingNumber(d.arrival);
   const totalPersons =
     persons.adults + persons.members + persons.children + persons.pupils + persons.teachers;
 

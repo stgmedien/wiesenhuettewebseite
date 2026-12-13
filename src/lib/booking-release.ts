@@ -19,7 +19,7 @@ import { stripe } from "@/lib/stripe";
  *
  * `token` muss dem Anfang der Buchungs-UUID entsprechen (steckt in der
  * cancel_url, die nur der Gast kennt) — Buchungsnummern allein sind
- * erratbar (WH-JJJJ-1000…9999) und dürfen keine Storno-Berechtigung sein.
+ * erratbar (WH-JJJJ-MMTT nach Anreisetag) und dürfen keine Storno-Berechtigung sein.
  *
  * Nur aus Route-Handlern/Server-Actions aufrufen — revalidateTag ist
  * während des Seiten-Renderings verboten.

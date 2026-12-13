@@ -6,7 +6,7 @@ import { bookings, customers, activityLog } from "@/lib/db/schema";
 import { isRangeAvailable } from "@/lib/availability";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
-import { generateBookingNumber } from "@/lib/utils";
+import { nextBookingNumber } from "@/lib/booking-number";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { BOOKING_BLOCKS_TAG } from "@/lib/availability";
 import { RESERVATION_PREFIX, WARTUNG_PREFIX } from "@/lib/reservation";
@@ -80,7 +80,7 @@ export async function createSperrzeit(formData: FormData) {
   const inserted = await db
     .insert(bookings)
     .values({
-      bookingNumber: generateBookingNumber(),
+      bookingNumber: await nextBookingNumber(from),
       customerId: internalId,
       status: "wartung",
       arrival: from,

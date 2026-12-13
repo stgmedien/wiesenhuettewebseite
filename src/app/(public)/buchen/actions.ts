@@ -40,7 +40,8 @@ import {
 } from "@/lib/pricing";
 import { isRangeAvailable } from "@/lib/availability";
 import { stripe } from "@/lib/stripe";
-import { generateBookingNumber, formatDateLong, daysUntilLocalDate } from "@/lib/utils";
+import { nextBookingNumber } from "@/lib/booking-number";
+import { formatDateLong, daysUntilLocalDate } from "@/lib/utils";
 import { CURRENT_HAUSORDNUNG_VERSION } from "@/lib/hausordnung";
 import type { Locale } from "@/lib/i18n-shared";
 
@@ -355,7 +356,7 @@ export async function createBookingAndCheckout(raw: unknown): Promise<ActionResu
 
   const totalPersons = breakdown.totalPersons;
 
-  const bookingNumber = generateBookingNumber();
+  const bookingNumber = await nextBookingNumber(data.arrival);
 
   // Customer-Resolution + Auto-Account-Creation:
   //  - Eingeloggt → benutze den verknuepften Customer-Record (oder lege einen an,
