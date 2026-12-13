@@ -8,6 +8,7 @@ export const metadata = {
   Brockhäger Straße 48, 33330 Gütersloh — mit dessen Einverständnis.
 */
 
+import Link from "next/link";
 import { DeOnlyBanner } from "@/components/public/DeOnlyBanner";
 import { getServerLocale } from "@/lib/i18n";
 
@@ -40,10 +41,9 @@ export default async function Impressum() {
         <Block title="Kontakt">
           <p>
             <strong>E-Mail:</strong>{" "}
-            <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a>
+            <a href="mailto:skifreunde-gt@wiesenhuette.de">skifreunde-gt@wiesenhuette.de</a>
             <br />
-            <strong>Buchungsanfragen:</strong>{" "}
-            <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a>
+            <strong>Buchungen:</strong> nur online über <Link href="/buchen">diese Webseite</Link>
             <br />
             <strong>Hüttenwart vor Ort:</strong> Toni Klauke,{" "}
             <a href="tel:+4927582014822">02758 / 2014822</a> ·{" "}

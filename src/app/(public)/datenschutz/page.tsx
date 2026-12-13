@@ -69,7 +69,7 @@ export default async function Datenschutz() {
             <br />
             33258 Gütersloh
             <br />
-            E-Mail: <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a>
+            E-Mail: <a href="mailto:skifreunde-gt@wiesenhuette.de">skifreunde-gt@wiesenhuette.de</a>
           </Address>
           <p>
             <strong>Vorstand (vertretungsberechtigt):</strong>
@@ -216,7 +216,7 @@ export default async function Datenschutz() {
             <br />
             <strong>Speicherdauer:</strong> Bis zur Abmeldung vom Newsletter. Du kannst Dich
             jederzeit über den Abmeldelink in jeder Newsletter-E-Mail oder per Mail an{" "}
-            <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a> abmelden. Zum
+            <a href="mailto:skifreunde-gt@wiesenhuette.de">skifreunde-gt@wiesenhuette.de</a> abmelden. Zum
             Nachweis der Einwilligung speichert Brevo den Anmelde- und Bestätigungszeitpunkt
             samt zugehöriger IP-Adresse.
           </RuleBox>
@@ -238,7 +238,7 @@ export default async function Datenschutz() {
             <br />
             <strong>Speicherdauer:</strong> Für die Dauer der Mitgliedschaft. Vereinsbezogenen
             Mitteilungen kannst Du jederzeit per Mail an{" "}
-            <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a> widersprechen.
+            <a href="mailto:skifreunde-gt@wiesenhuette.de">skifreunde-gt@wiesenhuette.de</a> widersprechen.
           </RuleBox>
 
           <h3>3.4b Bei Anmeldung zu Vereinsveranstaltungen</h3>
@@ -295,7 +295,7 @@ export default async function Datenschutz() {
             <br />
             <strong>Speicherdauer:</strong> Bis zum Widerruf der Einwilligung. Du kannst die
             Einwilligung jederzeit widerrufen — schreib uns einfach an{" "}
-            <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a>.
+            <a href="mailto:skifreunde-gt@wiesenhuette.de">skifreunde-gt@wiesenhuette.de</a>.
           </RuleBox>
 
         </Block>
@@ -570,7 +570,7 @@ export default async function Datenschutz() {
           </ul>
           <p>
             Anfragen richtest Du formlos an{" "}
-            <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a>. Wir antworten{" "}
+            <a href="mailto:skifreunde-gt@wiesenhuette.de">skifreunde-gt@wiesenhuette.de</a>. Wir antworten{" "}
             <strong>innerhalb eines Monats</strong>, in der Regel deutlich schneller. Eine
             Identitätsprüfung kann erforderlich sein, wenn Zweifel an Deiner Identität bestehen.
           </p>
@@ -639,7 +639,7 @@ export default async function Datenschutz() {
         <Callout className="mt-12">
           <p className="m-0">
             <strong>Fragen?</strong> Schreib uns:{" "}
-            <a href="mailto:skifreunde@wiesenhuette.de">skifreunde@wiesenhuette.de</a>. Wir antworten
+            <a href="mailto:skifreunde-gt@wiesenhuette.de">skifreunde-gt@wiesenhuette.de</a>. Wir antworten
             persönlich.
           </p>
         </Callout>
