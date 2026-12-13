@@ -52,3 +52,20 @@ export const cleaningAppointments = pgTable(
   },
   (t) => ({ dateIdx: index("cleaning_appointments_date_idx").on(t.date) })
 );
+
+/**
+ * Ausnahmsweise spätere Abreise (Dana 12/2026): eigene Aufenthalte und
+ * befreundete Vereine, die mithelfen. Ohne Eintrag gilt die Regel 12:00 Uhr.
+ * SQL: drizzle/spaetere-abreise.sql.
+ */
+export const lateDepartures = pgTable("late_departures", {
+  bookingId: uuid("booking_id")
+    .primaryKey()
+    .references(() => bookings.id, { onDelete: "cascade" }),
+  /** "HH:MM" */
+  time: varchar("time", { length: 5 }).notNull(),
+  notes: text("notes"),
+  createdBy: varchar("created_by", { length: 255 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

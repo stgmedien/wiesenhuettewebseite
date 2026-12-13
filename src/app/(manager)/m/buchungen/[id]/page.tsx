@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { bookings, customers, payments, notes, mailTemplates, emailLog } from "@/lib/db/schema";
-import { eq, desc, and, isNotNull, asc, sql } from "drizzle-orm";
+import { eq, desc, and, isNotNull, asc, sql, ne } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { formatEuro } from "@/lib/pricing";
@@ -19,6 +19,8 @@ import { AVS_SWITCH_AT } from "@/lib/avs";
 import { KurkartenUploadForm } from "./KurkartenUploadForm";
 import { SignedMeldescheinUpload } from "./SignedMeldescheinUpload";
 import { CleaningPlanBox } from "./CleaningPlanBox";
+import { LateDepartureBox } from "./LateDepartureBox";
+import { getLateDeparture } from "@/lib/late-departure";
 import { getCleaningPlan, listCleaningTeams } from "@/lib/putz";
 import { isReservation } from "@/lib/reservation";
 import { listSignedMeldescheine } from "@/lib/meldeschein-signiert";
@@ -155,6 +157,31 @@ export default async function BookingDetail({ params }: Props) {
       console.error("[putz] Putzplan konnte nicht geladen werden:", err);
     }
   }
+  // Spätere Abreise als Ausnahme (Dana 12/2026) — fehlt die Tabelle noch,
+  // bleibt auch dieser Kasten weg. undefined = nicht anzeigen.
+  let lateDeparture: Awaited<ReturnType<typeof getLateDeparture>> | undefined;
+  let sameDayArrival: string | null = null;
+  if (b.status !== "storniert") {
+    try {
+      lateDeparture = await getLateDeparture(b.id);
+      const next = (
+        await db
+          .select({ nr: bookings.bookingNumber, first: customers.firstName, last: customers.lastName })
+          .from(bookings)
+          .leftJoin(customers, eq(customers.id, bookings.customerId))
+          .where(
+            and(eq(bookings.arrival, b.departure), ne(bookings.status, "storniert"), ne(bookings.id, b.id))
+          )
+          .limit(1)
+      )[0];
+      if (next) sameDayArrival = `${next.first ?? ""} ${next.last ?? ""} (${next.nr})`.trim();
+    } catch (err) {
+      console.error("[abreise] Spätere Abreise konnte nicht geladen werden:", err);
+    }
+  }
+  const cleaningTeam = cleaningPlan
+    ? cleaningTeamsList.find((t) => t.id === cleaningPlan.teamId)
+    : undefined;
   const finalOpen = openFinalPayment(b, pmts);
   // Anzahlung verbucht, Buchung aber noch offen → Bestätigung nachholen.
   const depositReceivedButOpen =
@@ -326,6 +353,17 @@ export default async function BookingDetail({ params }: Props) {
                 bookingId={b.id}
                 plan={cleaningPlan}
                 teams={cleaningTeamsList.map((t) => ({ id: t.id, name: t.name, isDefault: t.isDefault }))}
+              />
+            )}
+            {lateDeparture !== undefined && (
+              <LateDepartureBox
+                bookingId={b.id}
+                current={lateDeparture}
+                sameDayArrival={sameDayArrival}
+                sameDayCleaning={
+                  cleaningPlan && cleaningPlan.date === b.departure ? (cleaningPlan.time ?? "") : null
+                }
+                team={cleaningPlan ? { name: cleaningPlan.teamName, hasEmail: !!cleaningTeam?.email } : null}
               />
             )}
           </Section>

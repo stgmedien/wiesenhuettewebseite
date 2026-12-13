@@ -26,6 +26,7 @@ import { buildPreArrivalInvoice, markInvoiceSentBeforeArrival } from "@/lib/invo
 import HuettenwartArrivalReminderEmail from "@/lib/mail/templates/huettenwart-arrival-reminder";
 import { buildKurkartenFilename } from "@/lib/kurkarten";
 import { HUETTENWART_EMAIL, HUETTENWART_CC } from "@/lib/huettenwart";
+import { getLateDeparture } from "@/lib/late-departure";
 import RestzahlungRequestEmail from "@/lib/mail/templates/restzahlung-request";
 import { MANUAL_REST_MARKER, MANUAL_REST_SENT_MARKER } from "@/lib/payment-markers";
 import {
@@ -659,6 +660,7 @@ export async function GET(req: Request) {
       : null;
     if (!customer) continue;
     if (await alreadySent(b.id, "huettenwart_notice")) continue;
+    const late = await getLateDeparture(b.id).catch(() => null);
 
     try {
       await sendMail({
@@ -672,7 +674,7 @@ export async function GET(req: Request) {
           guestName: `${customer.firstName} ${customer.lastName}`.trim(),
           guestPhone: customer.phone,
           arrival: formatDateLong(b.arrival),
-          departure: formatDateLong(b.departure),
+          departure: formatDateLong(b.departure) + (late ? ` — ausnahmsweise erst ${late.time} Uhr` : ""),
           persons: b.persons,
           nights: b.nights,
           purpose: b.purpose,
