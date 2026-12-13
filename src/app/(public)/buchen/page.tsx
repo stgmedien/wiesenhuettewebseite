@@ -13,11 +13,12 @@ import type { Locale } from "@/lib/i18n-shared";
 import { minNightsFor, RULES } from "@/lib/pricing";
 import { toLocalIso } from "@/lib/utils";
 
-const PAGE_COPY: Record<Locale, { eyebrow: string; h1: string; lead: string; loggedIn: string; member: string; pricesLink: string }> = {
+const PAGE_COPY: Record<Locale, { eyebrow: string; h1: string; leadStrong: string; lead: string; loggedIn: string; member: string; pricesLink: string }> = {
   de: {
     eyebrow: "Buchen",
     h1: "Wann kommt ihr?",
-    lead: "Mindestaufenthalt 2 Nächte, maximal 33 Personen. Buchungen unter 15 Personen werden zum Preisniveau von 15 Personen abgerechnet — außer, Du bist selbst Vereinsmitglied. Preise und Pauschalen werden live berechnet.",
+    leadStrong: "Die Hütte gehört euch ganz allein.",
+    lead: "Ihr bucht immer das ganze Haus, keine einzelnen Betten, und teilt es mit keiner anderen Gruppe. Deshalb berechnen wir mindestens 15 Personen, auch wenn ihr weniger seid. Platz ist für bis zu 33. Der Mindestaufenthalt beträgt 2 Nächte.",
     loggedIn: "Eingeloggt als",
     member: "Mitglied",
     pricesLink: "Preise & Rechenbeispiele ansehen",
@@ -25,7 +26,8 @@ const PAGE_COPY: Record<Locale, { eyebrow: string; h1: string; lead: string; log
   en: {
     eyebrow: "Book",
     h1: "When are you coming?",
-    lead: "Minimum stay 2 nights, maximum 33 guests. Bookings below 15 guests are billed at the 15-guest price level — unless you are a club member yourself. Prices and flat-rates are calculated live.",
+    leadStrong: "The hut is all yours.",
+    lead: "You always book the whole house, not individual beds, and you won't share it with any other group. That's why we charge for at least 15 guests, even if there are fewer of you. There is room for up to 33. The minimum stay is 2 nights.",
     loggedIn: "Signed in as",
     member: "Member",
     pricesLink: "See prices & example calculations",
@@ -33,7 +35,8 @@ const PAGE_COPY: Record<Locale, { eyebrow: string; h1: string; lead: string; log
   nl: {
     eyebrow: "Boeken",
     h1: "Wanneer komen jullie?",
-    lead: "Minimaal 2 nachten, maximaal 33 personen. Boekingen onder 15 personen worden afgerekend op het prijsniveau van 15 personen — tenzij je zelf verenigingslid bent. Prijzen en pakketten worden live berekend.",
+    leadStrong: "De hut is helemaal voor jullie alleen.",
+    lead: "Jullie boeken altijd het hele huis, geen losse bedden, en delen het met geen enkele andere groep. Daarom berekenen we minimaal 15 personen, ook als jullie met minder zijn. Er is plaats voor maximaal 33. Het minimumverblijf is 2 nachten.",
     loggedIn: "Ingelogd als",
     member: "Lid",
     pricesLink: "Bekijk prijzen & rekenvoorbeelden",
@@ -193,7 +196,9 @@ export default async function BuchenPage({ searchParams }: Props) {
       <div className="max-w-[1080px] mx-auto">
         <div className="eyebrow">{pc.eyebrow}</div>
         <h1 className="text-[36px] sm:text-[56px] mt-4 mb-2 leading-tight">{pc.h1}</h1>
-        <p className="text-[var(--color-wh-fg-muted)] text-[16px] sm:text-[18px] max-w-xl mt-4 leading-relaxed">{pc.lead}</p>
+        <p className="text-[var(--color-wh-fg-muted)] text-[16px] sm:text-[18px] max-w-xl mt-4 leading-relaxed">
+          <strong className="text-[var(--color-wh-deep-green)]">{pc.leadStrong}</strong> {pc.lead}
+        </p>
         <Link
           href="/preise"
           className="inline-flex items-center gap-1.5 mt-3 text-[15px] font-semibold text-[var(--color-wh-deep-green)] hover:underline"
