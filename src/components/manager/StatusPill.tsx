@@ -9,6 +9,8 @@ const COLORS: Record<string, { bg: string; fg: string; label: string }> = {
   // Anzeige-Status fuer Reservierungen (in der DB "wartung" + Praefix, siehe
   // src/lib/reservation.ts).
   reserviert: { bg: "#C9B8E8", fg: "#4A3B6B", label: "Reserviert" },
+  // Interner Aufenthalt mit Putztag (ebenfalls "wartung" + Praefix).
+  intern: { bg: "#4A4A4A", fg: "#F7F7F2", label: "Intern" },
 };
 
 // Teilzahlungs-Variante von "bezahlt": Der Webhook setzt den Status schon

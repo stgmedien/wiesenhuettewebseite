@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { activityLog, bookings, customers } from "@/lib/db/schema";
 import { cleaningTeams, lateDepartures } from "@/lib/db/schema-putz";
 import { getCleaningPlan } from "@/lib/putz";
-import { isReservation } from "@/lib/reservation";
+import { isPureBlock } from "@/lib/reservation";
 import { sendMail } from "@/lib/mail/send";
 import LateDepartureEmail, { lateDepartureSubject } from "@/lib/mail/templates/late-departure";
 import { HUETTENWART_EMAIL } from "@/lib/huettenwart";
@@ -73,7 +73,7 @@ export async function saveLateDeparture(raw: z.infer<typeof schema>): Promise<Sa
       ? (await db.select().from(customers).where(eq(customers.id, b.customerId)).limit(1))[0]
       : undefined;
     // Reine Sperrzeiten haben keine Reinigung → nur Toni.
-    const plan = b.status === "wartung" && !isReservation(b) ? null : await getCleaningPlan(b);
+    const plan = isPureBlock(b) ? null : await getCleaningPlan(b);
     const team = plan?.teamId
       ? (await db.select().from(cleaningTeams).where(eq(cleaningTeams.id, plan.teamId)).limit(1))[0]
       : undefined;

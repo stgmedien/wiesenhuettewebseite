@@ -20,6 +20,7 @@ const STATUS_COLOR: Record<string, string> = {
   abgereist: "#C8CEC4",
   wartung: "#111111",
   reserviert: "#C9B8E8",
+  intern: "#4A4A4A",
 };
 
 const STATUS_FG: Record<string, string> = {
@@ -30,6 +31,7 @@ const STATUS_FG: Record<string, string> = {
   abgereist: "#2F4A35",
   wartung: "#F7F7F2",
   reserviert: "#4A3B6B",
+  intern: "#F7F7F2",
 };
 
 type CleaningEntry = {

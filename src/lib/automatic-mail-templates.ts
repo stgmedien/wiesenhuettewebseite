@@ -137,6 +137,14 @@ export const AUTOMATIC_MAIL_TEMPLATES: AutomaticMailTemplate[] = [
     file: "src/lib/booking-payment-confirmation.ts",
   },
   {
+    key: "huettenwart-internal",
+    label: "Interner Termin — Putzteam + Toni",
+    category: "Buchung — Hüttenservice/intern",
+    trigger: "Beim Anlegen unter „Sperrzeiten“ oder per Knopf im Termin, wenn „per Mail informieren“ gewählt ist. Bei Absage geht automatisch eine Absage hinterher.",
+    audience: "Toni Klauke + E-Mail-Adresse des Standard-Putzteams",
+    file: "src/lib/internal-stay.ts",
+  },
+  {
     key: "huettenwart-cancellation",
     label: "Stornierung — Hüttenservice",
     category: "Buchung — Hüttenservice/intern",
@@ -306,9 +314,9 @@ export const AUTOMATIC_MAIL_TEMPLATES: AutomaticMailTemplate[] = [
     key: "welcome_with_booking",
     label: "Willkommen + Buchung",
     category: "Konto & Login",
-    trigger: "Konto wird im Rahmen einer Buchung automatisch angelegt.",
-    audience: "Neuer Nutzer",
-    file: "src/app/(public)/buchen/actions.ts",
+    trigger: "Mit dem Eingang der Anzahlung, wenn der Gast noch nie eine Willkommens-Mail bekommen und sich nie eingeloggt hat. Auch per Knopf in der Buchung.",
+    audience: "Neuer Gast",
+    file: "src/lib/booking-payment-confirmation.ts",
   },
   {
     key: "user-welcome",

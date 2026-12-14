@@ -15,8 +15,8 @@ import { hasMinTenPercentStorno } from "@/lib/pricing";
 import { isOrgBooking, restLeadDaysFor } from "@/lib/booking-kind";
 import { MANUAL_REST_MARKER, isInclusiveRest } from "@/lib/payment-markers";
 import { db } from "@/lib/db";
-import { bookings, customers, payments, activityLog } from "@/lib/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { bookings, customers, payments, activityLog, emailLog, users } from "@/lib/db/schema";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { sendMail } from "@/lib/mail/send";
 import { wasMailSent } from "@/lib/mail-log";
 import { createMagicLinkToken } from "@/lib/magic-link";
@@ -265,6 +265,37 @@ export async function resendWelcomeMail(bookingId: string): Promise<{ sent: bool
   }
 }
 
+/** Hat der Gast noch nie eine Willkommens-Mail bekommen und sich nie eingeloggt? */
+async function needsWelcomeMail(customer: { email: string; userId: string | null }): Promise<boolean> {
+  try {
+    if (customer.userId) {
+      const user = (
+        await db
+          .select({ lastLoginAt: users.lastLoginAt })
+          .from(users)
+          .where(eq(users.id, customer.userId))
+          .limit(1)
+      )[0];
+      if (user?.lastLoginAt) return false;
+    }
+    const sent = await db
+      .select({ id: emailLog.id })
+      .from(emailLog)
+      .where(
+        and(
+          sql`lower(${emailLog.to}) = ${customer.email.toLowerCase()}`,
+          inArray(emailLog.template, ["welcome", "welcome_with_booking"]),
+          eq(emailLog.status, "sent")
+        )
+      )
+      .limit(1);
+    return sent.length === 0;
+  } catch (err) {
+    console.error("[welcome] Prüfung fehlgeschlagen:", err);
+    return false;
+  }
+}
+
 export type ConfirmDepositParams = {
   bookingId: string;
   amountCents: number;
@@ -421,6 +452,13 @@ export async function confirmDepositPayment(params: ConfirmDepositParams): Promi
     } catch (err) {
       console.error("[confirmDepositPayment] customer mail failed", err);
     }
+  }
+
+  // Konto-Login für neue Gäste — genau einmal je Gast, egal ob Karte,
+  // Überweisung oder Schul-Aufschub.
+  if (await needsWelcomeMail(customer)) {
+    const w = await resendWelcomeMail(bookingId);
+    if (!w.sent) console.error("[confirmDepositPayment] welcome mail failed:", w.error);
   }
 
   if (sendInternalNotice) {

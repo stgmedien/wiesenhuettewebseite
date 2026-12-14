@@ -7,9 +7,10 @@ import { isRangeAvailable } from "@/lib/availability";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { nextBookingNumber } from "@/lib/booking-number";
+import { notifyInternalStay } from "@/lib/internal-stay";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { BOOKING_BLOCKS_TAG } from "@/lib/availability";
-import { RESERVATION_PREFIX, WARTUNG_PREFIX } from "@/lib/reservation";
+import { INTERN_PREFIX, RESERVATION_PREFIX, WARTUNG_PREFIX } from "@/lib/reservation";
 
 async function requireManager() {
   const session = await auth();
@@ -25,9 +26,14 @@ const schema = z.object({
   // "sperrzeit" = Wartung/Eigennutzung, "reservierung" = geplante eigene
   // Fahrt (z. B. ESG) — siehe src/lib/reservation.ts.
   kind: z.enum(["sperrzeit", "reservierung"]).default("sperrzeit"),
+  // Checkboxen: nicht angehakt = Feld fehlt im FormData.
+  cleaning: z.boolean(),
+  notify: z.boolean(),
 });
 
-export async function createSperrzeit(formData: FormData) {
+export async function createSperrzeit(
+  formData: FormData
+): Promise<{ ok: true; mailedTo: string[]; mailFailed: string[] } | { ok: false; error: string }> {
   const session = await requireManager();
 
   const parsed = schema.safeParse({
@@ -35,11 +41,13 @@ export async function createSperrzeit(formData: FormData) {
     to: formData.get("to"),
     purpose: formData.get("purpose"),
     kind: formData.get("kind") ?? undefined,
+    cleaning: formData.get("cleaning") === "on",
+    notify: formData.get("notify") === "on",
   });
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues.map((i) => i.message).join(", ") };
   }
-  const { from, to, purpose, kind } = parsed.data;
+  const { from, to, purpose, kind, cleaning, notify } = parsed.data;
   const isReservierung = kind === "reservierung";
   if (new Date(to) <= new Date(from)) {
     return { ok: false, error: "Bis-Datum muss nach Von-Datum liegen." };
@@ -92,7 +100,7 @@ export async function createSperrzeit(formData: FormData) {
       pupils: 0,
       teachers: 0,
       persons: 0,
-      purpose: `${isReservierung ? RESERVATION_PREFIX : WARTUNG_PREFIX}${purpose}`,
+      purpose: `${isReservierung ? RESERVATION_PREFIX : cleaning ? INTERN_PREFIX : WARTUNG_PREFIX}${purpose}`,
       accommodationCents: 0,
       kurtaxeCents: 0,
       energyFlatCents: 0,
@@ -111,9 +119,13 @@ export async function createSperrzeit(formData: FormData) {
 
   await db.insert(activityLog).values({
     who: session.user?.name ?? session.user?.email ?? "Manager",
-    what: `${isReservierung ? "Reservierung" : "Sperrzeit"} angelegt: ${from} → ${to} (${purpose})`,
+    what: `${isReservierung ? "Reservierung" : cleaning ? "Interner Termin mit Putztag" : "Sperrzeit"} angelegt: ${from} → ${to} (${purpose})`,
     bookingId: inserted[0].id,
   });
+
+  const mail = notify
+    ? await notifyInternalStay(inserted[0].id, "new")
+    : { mailedTo: [], mailFailed: [] };
 
   revalidatePath("/m/sperrzeiten");
   revalidatePath("/m/kalender");
@@ -121,5 +133,5 @@ export async function createSperrzeit(formData: FormData) {
   // Neue Wartung/Sperrzeit blockt Kalendertage → Verfügbarkeits-Cache leeren.
   revalidateTag(BOOKING_BLOCKS_TAG, "max");
 
-  return { ok: true };
+  return { ok: true, ...mail };
 }

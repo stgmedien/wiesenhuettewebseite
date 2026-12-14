@@ -95,6 +95,7 @@ export default async function Dashboard() {
           subtotalCents: bookings.subtotalCents,
           depositCents: bookings.depositCents,
           kurtaxeCents: bookings.kurtaxeCents,
+          paymentMode: bookings.paymentMode,
         })
         .from(bookings),
 
@@ -160,7 +161,11 @@ export default async function Dashboard() {
   const totalRevenueCents = allBookings
     .filter((b) => ["bezahlt", "angereist", "abgereist"].includes(b.status))
     .reduce((acc, b) => acc + b.paidCents, 0);
-  const openRequests = allBookings.filter((b) => b.status === "angefragt").length;
+  // Noch nicht bestätigte Buchungen: Überweisung bzw. Anzahlung steht aus oder
+  // ist verbucht, aber noch nicht bestätigt (Leonie 12/2026).
+  const unconfirmed = allBookings
+    .filter((b) => b.status === "angefragt")
+    .sort((x, y) => x.arrival.localeCompare(y.arrival));
 
   // Offene Zahlungen aus dem echten Saldo je Buchung (Zwischensumme + Kaution
   // + Kurtaxe − bezahlt). Frueher aus den "offen"-Zahlungszeilen: Buchungen
@@ -182,7 +187,7 @@ export default async function Dashboard() {
   // Customer-Namen für alle relevanten Buchungen laden
   const allCustomerIds = Array.from(
     new Set(
-      [...arrivalsSoon, ...departuresSoon, ...openPaymentBookings, ...recentBookings, ...kurtaxeSoon]
+      [...arrivalsSoon, ...departuresSoon, ...openPaymentBookings, ...recentBookings, ...kurtaxeSoon, ...unconfirmed]
         .map((b) => b.customerId)
         .filter(Boolean) as string[]
     )
@@ -305,9 +310,9 @@ export default async function Dashboard() {
         />
         <Kpi
           icon={<Mail />}
-          label="Offene Anfragen"
-          value={String(openInquiries.length + openRequests)}
-          tone={openInquiries.length + openRequests > 0 ? "warm" : "default"}
+          label="Nicht bestätigt"
+          value={String(openInquiries.length + unconfirmed.length)}
+          tone={openInquiries.length + unconfirmed.length > 0 ? "warm" : "default"}
         />
         <Kpi
           icon={<BadgeEuro />}
@@ -464,19 +469,41 @@ export default async function Dashboard() {
           )}
         </Section>
 
-        <Section title={`Offene Anfragen (${openInquiries.length + openRequests})`}>
-          {openInquiries.length === 0 && openRequests === 0 ? (
-            <p className="text-[var(--color-wh-fg-muted)] text-sm">Keine offenen Anfragen.</p>
+        <Section title={`Noch nicht bestätigt (${openInquiries.length + unconfirmed.length})`}>
+          {openInquiries.length === 0 && unconfirmed.length === 0 ? (
+            <p className="text-[var(--color-wh-fg-muted)] text-sm">Alle Buchungen sind bestätigt.</p>
           ) : (
-            openInquiries.map((i) => (
-              <Row
-                key={i.id}
-                href={`/m/buchungen?inquiry=${i.id}`}
-                date={i.arrival ?? i.createdAt.toISOString().slice(0, 10)}
-                title={i.name}
-                subtitle={`Anfrage · ${i.email}${i.persons ? ` · ${i.persons} Personen` : ""}`}
-              />
-            ))
+            <>
+              {unconfirmed.map((b) => {
+                const c = b.customerId ? custMap.get(b.customerId) : null;
+                const what =
+                  b.paidCents > 0
+                    ? "Anzahlung da, bitte bestätigen"
+                    : b.paymentMode === "manual_transfer"
+                      ? "Überweisung offen"
+                      : b.paymentMode === "school_deferred"
+                        ? "Schule, Anzahlung 30 Tage vor Anreise"
+                        : "Zahlung noch nicht abgeschlossen";
+                return (
+                  <Row
+                    key={b.id}
+                    href={`/m/buchungen/${b.id}`}
+                    date={b.arrival}
+                    title={c ? `${c.firstName} ${c.lastName}` : "—"}
+                    subtitle={`${b.bookingNumber} · Anreise ${b.arrival.slice(0, 4)} · ${what}`}
+                  />
+                );
+              })}
+              {openInquiries.map((i) => (
+                <Row
+                  key={i.id}
+                  href={`/m/buchungen?inquiry=${i.id}`}
+                  date={i.arrival ?? i.createdAt.toISOString().slice(0, 10)}
+                  title={i.name}
+                  subtitle={`Anfrage · ${i.email}${i.persons ? ` · ${i.persons} Personen` : ""}`}
+                />
+              ))}
+            </>
           )}
         </Section>
       </div>

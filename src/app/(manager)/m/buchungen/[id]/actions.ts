@@ -1,5 +1,7 @@
 "use server";
 
+import { notifyInternalStay } from "@/lib/internal-stay";
+import { wasMailSent } from "@/lib/mail-log";
 import { openFinalPayment, parseReceivedOn, restDueDateIso } from "@/lib/manual-final-payment";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -167,6 +169,15 @@ export async function setBookingStatus(
     } catch (err) {
       console.error("[setBookingStatus] Hüttenwart-Storno-Mail fehlgeschlagen:", err);
     }
+  }
+
+  // Interner Termin abgesagt: nur informieren, wer vorher davon wusste.
+  if (
+    status === "storniert" &&
+    b.status === "wartung" &&
+    (await wasMailSent(b.id, "huettenwart-internal"))
+  ) {
+    await notifyInternalStay(b.id, "cancelled");
   }
 
   // Warteliste: Storno gibt Tage frei → Verfügbarkeits-Alarm prüfen und ggf.

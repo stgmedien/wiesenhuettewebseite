@@ -15,9 +15,6 @@ import { db } from "@/lib/db";
 import { bookings, customers, payments, activityLog, users, bookingAttempts, notes } from "@/lib/db/schema";
 import { memberNamesSchema, checkMemberNames, memberNamesNoteBody } from "@/lib/member-names";
 import { auth } from "@/lib/auth";
-import { createMagicLinkToken } from "@/lib/magic-link";
-import { sendMail } from "@/lib/mail/send";
-import WelcomeEmail from "@/lib/mail/templates/welcome";
 import {
   isOrgPurpose,
   ORG_PREPAY_PERCENT,
@@ -889,32 +886,9 @@ export async function createBookingAndCheckout(raw: unknown): Promise<ActionResu
     bookingId,
   });
 
-  // Wenn wir gerade ein neues Kunden-Konto angelegt haben: Welcome-Mail mit
-  // Magic-Link-Login schicken, damit der Kunde sofort sein Konto uebernehmen kann.
-  if (isNewAccount && resolvedUserId) {
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.wiesenhuette.de";
-      const tokenRes = await createMagicLinkToken(effectiveEmail);
-      const loginUrl =
-        "rateLimited" in tokenRes
-          ? `${baseUrl}/konto`
-          : `${baseUrl}/auth/magic?token=${encodeURIComponent(tokenRes.token)}`;
-      await sendMail({
-        to: effectiveEmail,
-        subject: "Dein Wiesenhütten-Konto + Buchung",
-        template: "welcome_with_booking",
-        bookingId,
-        react: WelcomeEmail({
-          firstName: data.firstName,
-          email: effectiveEmail,
-          membershipPending: false,
-          loginUrl,
-        }),
-      });
-    } catch (err) {
-      console.error("[booking-welcome-mail] failed (non-blocking):", err);
-    }
-  }
+  // Die Willkommens-Mail (Konto-Login) geht erst mit der Anzahlung raus, siehe
+  // confirmDepositPayment — sonst hing sie bei abgebrochenen Versuchen an der
+  // stornierten Buchung (Nico 12/2026).
 
   if (!checkoutSession.url) {
     return { ok: false, error: T.checkoutUrlMissing };
