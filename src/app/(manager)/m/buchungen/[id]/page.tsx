@@ -22,7 +22,8 @@ import { CleaningPlanBox } from "./CleaningPlanBox";
 import { LateDepartureBox } from "./LateDepartureBox";
 import { getLateDeparture } from "@/lib/late-departure";
 import { getCleaningPlan, listCleaningTeams } from "@/lib/putz";
-import { isReservation } from "@/lib/reservation";
+import { isPureBlock, isReservation } from "@/lib/reservation";
+import { InternalStayBox } from "./InternalStayBox";
 import { listSignedMeldescheine } from "@/lib/meldeschein-signiert";
 import { PaymentsTable } from "./PaymentsTable";
 import { PersonsPriceEditor } from "./PersonsPriceEditor";
@@ -147,7 +148,7 @@ export default async function BookingDetail({ params }: Props) {
   // der Kasten einfach weg statt die Seite zu brechen.
   let cleaningPlan: Awaited<ReturnType<typeof getCleaningPlan>> | null = null;
   let cleaningTeamsList: Awaited<ReturnType<typeof listCleaningTeams>> = [];
-  if (b.status !== "storniert" && !(b.status === "wartung" && !isReservation(b))) {
+  if (b.status !== "storniert" && !isPureBlock(b)) {
     try {
       [cleaningPlan, cleaningTeamsList] = await Promise.all([
         getCleaningPlan(b),
@@ -348,6 +349,19 @@ export default async function BookingDetail({ params }: Props) {
                 </>
               )}
             </dl>
+            {b.status === "wartung" && (
+              <InternalStayBox
+                bookingId={b.id}
+                canToggleCleaning={!isReservation(b)}
+                cleaning={!isPureBlock(b)}
+                informedAt={(() => {
+                  const m = mailHistory.find((x) => x.template === "huettenwart-internal" && x.status === "sent");
+                  return m
+                    ? new Date(m.sentAt).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" })
+                    : null;
+                })()}
+              />
+            )}
             {cleaningPlan && (
               <CleaningPlanBox
                 bookingId={b.id}

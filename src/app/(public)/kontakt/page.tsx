@@ -1,4 +1,4 @@
-import { Mail, Phone, CalendarCheck } from "lucide-react";
+import { Mail, Phone, CalendarCheck, Users } from "lucide-react";
 import Image from "next/image";
 import { getServerLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-shared";
@@ -13,10 +13,11 @@ type Copy = {
   eyebrow: string;
   h1: string;
   lead: string;
-  vorstand: { eyebrow: string; line: string };
+  vorstand: { eyebrow: string; line: string; /** Ressorts in der Reihenfolge von VORSTAND. */ roles: string[] };
   cards: {
     booking: { label: string; info: string; cta: string };
     fragen: { label: string; info: string; oldDomainNote: string };
+    verein: { label: string; info: string };
     huettenwart: { label: string; address: string; info: string; reach: string };
   };
   notes: {
@@ -25,12 +26,21 @@ type Copy = {
   };
 };
 
+/** Wie im Impressum. */
+const VORSTAND = [
+  "Tanja Milse",
+  "Norbert Monscheidt",
+  "Thorsten Lütgert",
+  "Dr. Horst Borcherding",
+  "Johannes Leiskau",
+];
+
 const COPY: Record<Locale, Copy> = {
   de: {
     eyebrow: "Kontakt",
     h1: "So erreicht Ihr uns.",
     lead: "Alle Buchungen laufen direkt über unser Online-Buchungstool. Für Fragen, die auf unserer Webseite noch nicht beantwortet sind, erreicht Ihr uns per E-Mail.",
-    vorstand: { eyebrow: "Vorstand", line: "Skifreunde Gütersloh e.V. — die Menschen hinter dem Verein." },
+    vorstand: { eyebrow: "Vorstand", line: "Skifreunde Gütersloh e.V. — die Menschen hinter dem Verein.", roles: ["Geschäftsführung", "Vereinsfinanzen", "Sport und Bildung", "Skihütte", "Kommunikation"] },
     cards: {
       booking: {
         label: "Buchungen",
@@ -41,6 +51,10 @@ const COPY: Record<Locale, Copy> = {
         label: "Fragen",
         info: "Für Fragen, die auf unserer Webseite noch nicht beantwortet sind.",
         oldDomainNote: "Bitte nicht mehr an die alte Adresse @wiesenhuette.com schreiben — die wird nicht mehr betreut.",
+      },
+      verein: {
+        label: "Verein & Vorstand",
+        info: "Für Fragen zum Verein, zur Mitgliedschaft und zum Sportprogramm.",
       },
       huettenwart: {
         label: "Hüttenwart vor Ort",
@@ -62,7 +76,7 @@ const COPY: Record<Locale, Copy> = {
     eyebrow: "Contact",
     h1: "How to reach us.",
     lead: "All bookings go directly through our online booking tool. For questions not yet answered on our website, reach us by email.",
-    vorstand: { eyebrow: "Board", line: "Skifreunde Gütersloh e.V. — the people behind the club." },
+    vorstand: { eyebrow: "Board", line: "Skifreunde Gütersloh e.V. — the people behind the club.", roles: ["Management", "Finance", "Sports and education", "Ski cabin", "Communications"] },
     cards: {
       booking: {
         label: "Bookings",
@@ -73,6 +87,10 @@ const COPY: Record<Locale, Copy> = {
         label: "Questions",
         info: "For questions not yet answered on our website.",
         oldDomainNote: "Please don't use the old @wiesenhuette.com address anymore — it's no longer monitored.",
+      },
+      verein: {
+        label: "Club & board",
+        info: "For questions about the club, membership and the sports programme.",
       },
       huettenwart: {
         label: "On-site cabin keeper",
@@ -94,7 +112,7 @@ const COPY: Record<Locale, Copy> = {
     eyebrow: "Contact",
     h1: "Zo bereik je ons.",
     lead: "Alle boekingen verlopen direct via onze online boekingstool. Voor vragen die nog niet op onze website beantwoord zijn, bereik je ons per e-mail.",
-    vorstand: { eyebrow: "Bestuur", line: "Skifreunde Gütersloh e.V. — de mensen achter de vereniging." },
+    vorstand: { eyebrow: "Bestuur", line: "Skifreunde Gütersloh e.V. — de mensen achter de vereniging.", roles: ["Dagelijks bestuur", "Financiën", "Sport en educatie", "Skihut", "Communicatie"] },
     cards: {
       booking: {
         label: "Boekingen",
@@ -105,6 +123,10 @@ const COPY: Record<Locale, Copy> = {
         label: "Vragen",
         info: "Voor vragen die nog niet op onze website beantwoord zijn.",
         oldDomainNote: "Gebruik het oude adres @wiesenhuette.com niet meer — dat wordt niet meer bijgehouden.",
+      },
+      verein: {
+        label: "Vereniging & bestuur",
+        info: "Voor vragen over de vereniging, het lidmaatschap en het sportprogramma.",
       },
       huettenwart: {
         label: "Hutwacht ter plaatse",
@@ -165,6 +187,15 @@ export default async function KontaktPage() {
           </div>
         </div>
 
+        <ul className="list-none p-0 m-0 mt-4 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+          {VORSTAND.map((name, i) => (
+            <li key={name}>
+              <span className="block font-semibold">{name}</span>
+              <span className="block text-[var(--color-wh-fg-muted)]">{c.vorstand.roles[i]}</span>
+            </li>
+          ))}
+        </ul>
+
         <div className="mt-12 grid gap-4 md:grid-cols-2">
           <Card
             icon={<CalendarCheck size={20} strokeWidth={1.6} />}
@@ -183,6 +214,15 @@ export default async function KontaktPage() {
               { kind: "mail", value: "hello@wiesenhuette.de" },
               { kind: "info", value: c.cards.fragen.info },
               { kind: "info", value: c.cards.fragen.oldDomainNote },
+            ]}
+          />
+          <Card
+            icon={<Users size={20} strokeWidth={1.6} />}
+            label={c.cards.verein.label}
+            primary="Skifreunde Gütersloh e.V."
+            secondary={[
+              { kind: "mail", value: "skifreunde-gt@wiesenhuette.de" },
+              { kind: "info", value: c.cards.verein.info },
             ]}
           />
           <Card

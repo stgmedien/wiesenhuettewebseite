@@ -4,7 +4,7 @@ import { eq, gte, lte, and, ne } from "drizzle-orm";
 import { CalendarGrid } from "./CalendarGrid";
 import { getSiteSettings } from "@/lib/settings";
 import { getReleasedChangeoverDates, getReleasedCleaningDates } from "@/lib/cleaning-overrides";
-import { isReservation, sperrzeitLabel } from "@/lib/reservation";
+import { isInternalStay, isPureBlock, isReservation, sperrzeitLabel } from "@/lib/reservation";
 import { listCleaningForRange } from "@/lib/putz";
 import { listLateDepartures } from "@/lib/late-departure";
 
@@ -59,13 +59,13 @@ export default async function CalendarPage({ searchParams }: Props) {
     lateDeparture: lateTimes.get(b.id) ?? null,
     bookingNumber: b.bookingNumber,
     // Reservierungen bekommen im Kalender eine eigene Farbe.
-    status: isReservation(b) ? "reserviert" : b.status,
+    status: isReservation(b) ? "reserviert" : isInternalStay(b) ? "intern" : b.status,
     arrival: b.arrival,
     departure: b.departure,
     persons: b.persons,
     title:
       b.status === "wartung" && sperrzeitLabel(b.purpose)
-        ? `${isReservation(b) ? "Reserviert" : "Sperrzeit"} · ${sperrzeitLabel(b.purpose)}`
+        ? `${isReservation(b) ? "Reserviert" : isInternalStay(b) ? "Intern" : "Sperrzeit"} · ${sperrzeitLabel(b.purpose)}`
         : b.customerFirst || b.customerLast
           ? `${b.customerFirst ?? ""} ${b.customerLast ?? ""}`.trim()
           : b.bookingNumber,
@@ -77,7 +77,7 @@ export default async function CalendarPage({ searchParams }: Props) {
   // bereits durch den Query-Filter oben ausgeschlossen.
   const cleaningDates = new Set<string>();
   for (const e of list) {
-    if (e.status === "wartung" && !isReservation(e)) continue;
+    if (isPureBlock(e)) continue;
     const dep = new Date(e.departure);
     for (let i = 0; i < cleaningDaysAfterDeparture; i++) {
       const d = new Date(dep);

@@ -4,7 +4,7 @@ import { eq, gte, desc } from "drizzle-orm";
 import SperrzeitForm from "./SperrzeitForm";
 import { StatusPill } from "@/components/manager/StatusPill";
 import { formatDateLong } from "@/lib/utils";
-import { isReservation, sperrzeitLabel } from "@/lib/reservation";
+import { isInternalStay, isReservation, sperrzeitLabel } from "@/lib/reservation";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,12 @@ export default async function SperrzeitenPage() {
               {list.map((b) => (
                 <li key={b.id} className="py-3 flex items-start justify-between gap-4">
                   <div>
-                    <div className="font-semibold">{sperrzeitLabel(b.purpose) || "Wartung"}</div>
+                    <Link
+                      href={`/m/buchungen/${b.id}`}
+                      className="font-semibold text-[var(--color-wh-black)] no-underline hover:underline"
+                    >
+                      {sperrzeitLabel(b.purpose) || "Wartung"}
+                    </Link>
                     <div className="text-sm text-[var(--color-wh-fg-muted)]">
                       {formatDateLong(b.arrival)} → {formatDateLong(b.departure)}
                     </div>
@@ -51,7 +56,7 @@ export default async function SperrzeitenPage() {
                       </Link>
                     )}
                   </div>
-                  <StatusPill status={isReservation(b) ? "reserviert" : b.status} />
+                  <StatusPill status={isReservation(b) ? "reserviert" : isInternalStay(b) ? "intern" : b.status} />
                 </li>
               ))}
             </ul>

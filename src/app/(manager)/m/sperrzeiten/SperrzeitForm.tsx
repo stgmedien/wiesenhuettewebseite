@@ -8,6 +8,7 @@ import { createSperrzeit } from "./actions";
 
 export default function SperrzeitForm() {
   const [error, setError] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [kind, setKind] = useState<"sperrzeit" | "reservierung">("sperrzeit");
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function SperrzeitForm() {
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setMsg(null);
     // Formular vor dem await merken: e.currentTarget ist danach null — das
     // reset() warf deshalb nach jedem erfolgreichen Speichern einen Fehler.
     const form = e.currentTarget;
@@ -22,9 +24,14 @@ export default function SperrzeitForm() {
     startTransition(async () => {
       const res = await createSperrzeit(fd);
       if (!res.ok) {
-        setError(res.error ?? "Fehler.");
+        setError(res.error);
         return;
       }
+      setMsg(
+        res.mailedTo.length > 0 ? `Angelegt — Mail an ${res.mailedTo.join(", ")}.` : "Angelegt."
+      );
+      if (res.mailFailed.length > 0)
+        setError(`Mail nicht verschickt an ${res.mailFailed.join(", ")}.`);
       form.reset();
       setKind("sperrzeit");
       router.refresh();
@@ -50,7 +57,7 @@ export default function SperrzeitForm() {
             className="mt-0.5 accent-[var(--color-wh-deep-green)]"
           />
           <span>
-            <strong>Sperrzeit</strong> — Wartung oder Eigennutzung. Kein Reinigungstag danach.
+            <strong>Sperrzeit</strong> — Eigennutzung, Vereinswochenende oder Wartung.
           </span>
         </label>
         <label className="flex items-start gap-2">
@@ -77,6 +84,32 @@ export default function SperrzeitForm() {
         placeholder={kind === "reservierung" ? "z. B. ESG Klasse 9b" : "z. B. Wartung Heizung"}
         required
       />
+      <div className="space-y-2 text-sm">
+        {kind === "sperrzeit" && (
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              name="cleaning"
+              defaultChecked
+              className="mt-0.5 accent-[var(--color-wh-deep-green)]"
+            />
+            <span>
+              <strong>Putztag danach</strong> — abwählen, wenn nicht geputzt werden soll (z.&nbsp;B.
+              Wartung).
+            </span>
+          </label>
+        )}
+        <label className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            name="notify"
+            defaultChecked
+            className="mt-0.5 accent-[var(--color-wh-deep-green)]"
+          />
+          <span>Toni und das Putzteam per Mail informieren</span>
+        </label>
+      </div>
+      {msg && <p className="text-sm text-emerald-700 m-0">{msg}</p>}
       {error && (
         <div className="text-sm bg-[var(--color-wh-sunset)]/10 text-[var(--color-wh-sunset)] px-3 py-2 rounded-md">
           {error}

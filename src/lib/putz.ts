@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { bookings, customers } from "@/lib/db/schema";
 import { cleaningAppointments, cleaningTeams } from "@/lib/db/schema-putz";
 import { and, asc, eq, gte, lte, ne } from "drizzle-orm";
-import { isReservation } from "@/lib/reservation";
+import { isPureBlock } from "@/lib/reservation";
 
 export type CleaningTeam = typeof cleaningTeams.$inferSelect;
 
@@ -108,7 +108,7 @@ export async function listCleaningForRange(fromIso: string, toIso: string): Prom
     );
   const out: CalendarCleaning[] = [];
   for (const r of rows) {
-    if (r.status === "wartung" && !isReservation(r)) continue;
+    if (isPureBlock(r)) continue;
     const date = r.appDate ?? addDaysIso(r.departure, 1);
     if (date < fromIso || date > toIso) continue;
     out.push({

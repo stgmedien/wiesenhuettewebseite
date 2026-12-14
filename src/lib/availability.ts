@@ -4,7 +4,7 @@ import { bookings } from "./db/schema";
 import { and, gte, lte, ne, or, eq } from "drizzle-orm";
 import { getSiteSettings } from "./settings";
 import { getReleasedChangeoverDates, getReleasedCleaningDates } from "./cleaning-overrides";
-import { isReservation } from "@/lib/reservation";
+import { isPureBlock } from "@/lib/reservation";
 
 /** Cache-Tag — bei jeder Buchungs-/Sperrzeit-Mutation via
  *  revalidateTag("booking-blocks") invalidieren. */
@@ -97,7 +97,7 @@ export const isRangeAvailable = async (
     // Reinigung → +1 für den (inklusiven) Abreisetag.
     // Reservierungen (geplante eigene Fahrten) zaehlen wie ein Aufenthalt.
     let cleaningForExisting =
-      c.status === "wartung" && !isReservation(c) ? 0 : cleaningDays;
+      isPureBlock(c) ? 0 : cleaningDays;
     const depIso = toIso(c.departure);
     let existingEffectiveEnd = addDaysIso(depIso, cleaningForExisting + 1);
     // Freigegebene Reinigungstage am Ende des Puffers wegkürzen (Tag für Tag),
@@ -116,7 +116,7 @@ export const isRangeAvailable = async (
     // Nur wenn auch der Putztag danach freigegeben ist (getrennter Klick).
     if (
       cleaningForExisting === 0 &&
-      !(c.status === "wartung" && !isReservation(c)) &&
+      !isPureBlock(c) &&
       changeover.has(depIso)
     ) {
       existingEffectiveEnd = depIso;
@@ -177,7 +177,7 @@ const getBookingBlocksRaw = unstable_cache(
   for (const row of rows) {
     // Reservierungen erscheinen oeffentlich als "belegt" (mit Reinigungstag),
     // nicht als "Wartung".
-    const isWartung = row.status === "wartung" && !isReservation(row);
+    const isWartung = isPureBlock(row);
     const start = new Date(toIso(row.arrival));
     const end = new Date(toIso(row.departure));
 
