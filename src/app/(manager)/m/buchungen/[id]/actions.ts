@@ -23,6 +23,7 @@ import ManagerMessageEmail from "@/lib/mail/templates/manager-message";
 import BookingConfirmedEmail from "@/lib/mail/templates/booking-confirmed";
 import BookingCancelledEmail from "@/lib/mail/templates/booking-cancelled";
 import AvsSelfCheckinEmail, { avsSelfCheckinSubject } from "@/lib/mail/templates/avs-selfcheckin";
+import { AVS_REMINDER_TEMPLATES, lastValidAvsLinkSent, sendAvsReminderMail, variantForToday } from "@/lib/avs-reminder";
 import HuettenwartCancellationEmail from "@/lib/mail/templates/huettenwart-cancellation";
 import { HUETTENWART_EMAIL, HUETTENWART_CC } from "@/lib/huettenwart";
 import { buildIcalCancel } from "@/lib/mail/ical";
@@ -1219,6 +1220,35 @@ export async function sendAvsCheckinLink(
 
   revalidatePath(`/m/buchungen/${bookingId}`);
   return { ok: true, sentTo: customer.email };
+}
+
+/** Gast per Knopf an den digitalen Meldeschein erinnern (gleicher Link wie zuvor). */
+export async function sendAvsReminder(
+  bookingId: string
+): Promise<{ ok: true; sentTo: string } | { ok: false; error: string }> {
+  let session: Awaited<ReturnType<typeof requireManager>>;
+  try {
+    session = await requireManager();
+  } catch {
+    return { ok: false, error: "Nicht autorisiert" };
+  }
+  if (!z.string().uuid().safeParse(bookingId).success) return { ok: false, error: "Ungültige Buchung." };
+  const booking = (await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1))[0];
+  if (!booking) return { ok: false, error: "Buchung nicht gefunden." };
+  if (booking.kurkartenPdfUrl) return { ok: false, error: "Die Kurkarten sind schon hochgeladen." };
+  if (!(await lastValidAvsLinkSent(bookingId))) {
+    return { ok: false, error: "Es wurde noch kein gültiger AVS-Link verschickt. Bitte zuerst einen neuen Link senden." };
+  }
+  const todayIso = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  const res = await sendAvsReminderMail(booking, variantForToday(booking.arrival, todayIso), AVS_REMINDER_TEMPLATES.manual);
+  if (!res.ok) return res;
+  await db.insert(activityLog).values({
+    who: session.user?.name ?? session.user?.email ?? "Manager",
+    what: `Erinnerung an den digitalen Meldeschein an ${res.sentTo} geschickt.`,
+    bookingId,
+  });
+  revalidatePath(`/m/buchungen/${bookingId}`);
+  return res;
 }
 
 // =============================================================

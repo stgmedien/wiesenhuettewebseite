@@ -35,6 +35,7 @@ import {
   bankTransferPmTypes,
 } from "@/lib/stripe-bank-transfer";
 import AvsReminderInternalEmail from "@/lib/mail/templates/avs-reminder-internal";
+import { sendDueAvsReminders } from "@/lib/avs-reminder";
 import MailFailureDigestEmail from "@/lib/mail/templates/mail-failure-digest";
 import RestzahlungConfirmedEmail from "@/lib/mail/templates/restzahlung-confirmed";
 import { getUnresolvedMailFailures } from "@/lib/mail-log";
@@ -133,6 +134,7 @@ export async function GET(req: Request) {
     manualRestSent: 0,
     bankTransferRestLinkSent: 0,
     avsReminderSent: 0,
+    avsGuestReminderSent: 0,
     mailFailureDigestSent: 0,
   };
 
@@ -268,6 +270,17 @@ export async function GET(req: Request) {
       } catch (err) {
         console.error("[cron] avs-reminder-internal failed:", err);
       }
+    }
+  }
+
+  // ---------- T-21 / T-14: Gast an den digitalen Meldeschein erinnern ----------
+  // Nur wenn der (neue) AVS-Link raus ist und die Kurkarten noch fehlen —
+  // Details und Ausnahmen in lib/avs-reminder.ts.
+  for (const lead of [21, 14] as const) {
+    try {
+      stats.avsGuestReminderSent += await sendDueAvsReminders(isoDayOffset(lead), lead);
+    } catch (err) {
+      console.error(`[cron] AVS-Erinnerung T-${lead} fehlgeschlagen:`, err);
     }
   }
 
