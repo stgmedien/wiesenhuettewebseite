@@ -6,7 +6,13 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { createSperrzeit } from "./actions";
 
-export default function SperrzeitForm() {
+export default function SperrzeitForm({
+  defaultName,
+  defaultEmail,
+}: {
+  defaultName: string;
+  defaultEmail: string;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -82,6 +88,16 @@ export default function SperrzeitForm() {
         name="purpose"
         label={kind === "reservierung" ? "Für wen / was" : "Grund"}
         placeholder={kind === "reservierung" ? "z. B. ESG Klasse 9b" : "z. B. Wartung Heizung"}
+        required
+      />
+      <Input id="contactName" name="contactName" label="Ansprechpartner" defaultValue={defaultName} required />
+      <Input
+        id="contactEmail"
+        name="contactEmail"
+        type="email"
+        label="E-Mail des Ansprechpartners"
+        defaultValue={defaultEmail}
+        hint="An diese Adresse gehen AVS-Link, Kurkarten und Erinnerungen."
         required
       />
       <div className="space-y-2 text-sm">

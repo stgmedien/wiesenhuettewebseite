@@ -6,11 +6,13 @@ import { StatusPill } from "@/components/manager/StatusPill";
 import { formatDateLong } from "@/lib/utils";
 import { isInternalStay, isReservation, sperrzeitLabel } from "@/lib/reservation";
 import Link from "next/link";
+import { auth } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sperrzeiten · Wiesenhütte Manager" };
 
 export default async function SperrzeitenPage() {
+  const session = await auth();
   const today = new Date().toISOString().slice(0, 10);
   const list = await db
     .select()
@@ -64,7 +66,7 @@ export default async function SperrzeitenPage() {
         </section>
 
         <aside>
-          <SperrzeitForm />
+          <SperrzeitForm defaultName={session?.user?.name ?? ""} defaultEmail={session?.user?.email ?? ""} />
         </aside>
       </div>
     </div>
