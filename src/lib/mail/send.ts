@@ -3,6 +3,7 @@ import { render } from "@react-email/render";
 import type { ReactElement } from "react";
 import { db } from "@/lib/db";
 import { emailLog } from "@/lib/db/schema";
+import { isPlaceholderEmail } from "@/lib/internal-contact";
 
 let transporter: nodemailer.Transporter | null = null;
 
@@ -101,6 +102,11 @@ export const sendMail = async (args: SendMailArgs): Promise<void> => {
     SENSITIVE_TEMPLATES.has(args.template) && !STORE_BODY_DESPITE_SENSITIVE.has(args.template) ? null : html;
 
   try {
+    if (isPlaceholderEmail(args.to)) {
+      throw new Error(
+        "Platzhalter-Adresse intern@wiesenhuette.de — bitte in der Buchung einen Ansprechpartner eintragen."
+      );
+    }
     const info = await getTransporter().sendMail({
       from,
       to: args.to,

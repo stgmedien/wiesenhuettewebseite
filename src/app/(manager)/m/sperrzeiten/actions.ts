@@ -2,12 +2,12 @@
 
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { bookings, customers, activityLog } from "@/lib/db/schema";
+import { bookings, activityLog } from "@/lib/db/schema";
 import { isRangeAvailable } from "@/lib/availability";
-import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { nextBookingNumber } from "@/lib/booking-number";
 import { notifyInternalStay } from "@/lib/internal-stay";
+import { findOrCreateInternalContact, isPlaceholderEmail } from "@/lib/internal-contact";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { BOOKING_BLOCKS_TAG } from "@/lib/availability";
 import { INTERN_PREFIX, RESERVATION_PREFIX, WARTUNG_PREFIX } from "@/lib/reservation";
@@ -29,6 +29,8 @@ const schema = z.object({
   // Checkboxen: nicht angehakt = Feld fehlt im FormData.
   cleaning: z.boolean(),
   notify: z.boolean(),
+  contactName: z.string().trim().min(2, "Bitte Deinen Namen eintragen.").max(240),
+  contactEmail: z.string().trim().email("Bitte eine gültige E-Mail-Adresse eintragen.").max(255),
 });
 
 export async function createSperrzeit(
@@ -43,12 +45,17 @@ export async function createSperrzeit(
     kind: formData.get("kind") ?? undefined,
     cleaning: formData.get("cleaning") === "on",
     notify: formData.get("notify") === "on",
+    contactName: formData.get("contactName"),
+    contactEmail: formData.get("contactEmail"),
   });
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues.map((i) => i.message).join(", ") };
   }
-  const { from, to, purpose, kind, cleaning, notify } = parsed.data;
+  const { from, to, purpose, kind, cleaning, notify, contactName, contactEmail } = parsed.data;
   const isReservierung = kind === "reservierung";
+  if (isPlaceholderEmail(contactEmail)) {
+    return { ok: false, error: "Bitte Deine eigene E-Mail-Adresse eintragen, nicht intern@." };
+  }
   if (new Date(to) <= new Date(from)) {
     return { ok: false, error: "Bis-Datum muss nach Von-Datum liegen." };
   }
@@ -58,29 +65,9 @@ export async function createSperrzeit(
     return { ok: false, error: "Zeitraum überschneidet sich mit bestehender Buchung." };
   }
 
-  // Use a placeholder "internal" customer (or none — booking has nullable customerId)
-  const internalEmail = "intern@wiesenhuette.de";
-  let internalId: string;
-  const found = await db
-    .select()
-    .from(customers)
-    .where(eq(customers.email, internalEmail))
-    .limit(1);
-  if (found[0]) {
-    internalId = found[0].id;
-  } else {
-    const ins = await db
-      .insert(customers)
-      .values({
-        type: "verein",
-        firstName: "Skifreunde",
-        lastName: "Gütersloh e.V.",
-        email: internalEmail,
-        company: "Skifreunde Gütersloh e.V. (Intern)",
-      })
-      .returning({ id: customers.id });
-    internalId = ins[0].id;
-  }
+  // Ansprechpartner statt Platzhalter: An ihn gehen AVS-Link, Kurkarten und
+  // Erinnerungen (siehe lib/internal-contact.ts).
+  const internalId = await findOrCreateInternalContact(contactName, contactEmail);
 
   const nights =
     Math.round((new Date(to).getTime() - new Date(from).getTime()) / (1000 * 60 * 60 * 24));
@@ -119,7 +106,7 @@ export async function createSperrzeit(
 
   await db.insert(activityLog).values({
     who: session.user?.name ?? session.user?.email ?? "Manager",
-    what: `${isReservierung ? "Reservierung" : cleaning ? "Interner Termin mit Putztag" : "Sperrzeit"} angelegt: ${from} → ${to} (${purpose})`,
+    what: `${isReservierung ? "Reservierung" : cleaning ? "Interner Termin mit Putztag" : "Sperrzeit"} angelegt: ${from} → ${to} (${purpose}), Ansprechpartner ${contactEmail}`,
     bookingId: inserted[0].id,
   });
 

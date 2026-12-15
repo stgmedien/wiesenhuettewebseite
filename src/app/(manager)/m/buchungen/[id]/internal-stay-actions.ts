@@ -9,6 +9,7 @@ import { activityLog, bookings } from "@/lib/db/schema";
 import { cleaningAppointments } from "@/lib/db/schema-putz";
 import { BOOKING_BLOCKS_TAG, isRangeAvailable } from "@/lib/availability";
 import { notifyInternalStay } from "@/lib/internal-stay";
+import { findOrCreateInternalContact, isPlaceholderEmail } from "@/lib/internal-contact";
 import { INTERN_PREFIX, WARTUNG_PREFIX, isReservation, sperrzeitLabel } from "@/lib/reservation";
 
 type Result = { ok: true; mailedTo: string[]; mailFailed: string[] } | { ok: false; error: string };
@@ -63,4 +64,37 @@ export async function informAboutInternalStay(bookingId: string): Promise<Result
   revalidatePath(`/m/buchungen/${bookingId}`);
   if (mail.mailedTo.length === 0) return { ok: false, error: "Die Mail konnte nicht verschickt werden." };
   return { ok: true, ...mail };
+}
+
+const contactSchema = z.object({
+  name: z.string().trim().min(2, "Bitte einen Namen eintragen.").max(240),
+  email: z.string().trim().email("Bitte eine gültige E-Mail-Adresse eintragen.").max(255),
+});
+
+/**
+ * Ansprechpartner einer Sperrzeit/Reservierung setzen. Hängt die Buchung an
+ * einen anderen Kundendatensatz, statt den gemeinsamen Datensatz zu ändern —
+ * sonst hätten alle internen Termine plötzlich dieselbe Adresse.
+ */
+export async function setInternalContact(
+  bookingId: string,
+  name: string,
+  email: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await loadInternal(bookingId);
+  if ("error" in r) return { ok: false, error: r.error ?? "Fehler." };
+  const parsed = contactSchema.safeParse({ name, email });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  if (isPlaceholderEmail(parsed.data.email)) {
+    return { ok: false, error: "Bitte eine echte E-Mail-Adresse eintragen, nicht intern@." };
+  }
+  const customerId = await findOrCreateInternalContact(parsed.data.name, parsed.data.email);
+  await db.update(bookings).set({ customerId }).where(eq(bookings.id, bookingId));
+  await db.insert(activityLog).values({
+    who: r.who,
+    what: `Ansprechpartner geändert: ${parsed.data.name} <${parsed.data.email.toLowerCase()}>`,
+    bookingId,
+  });
+  revalidatePath(`/m/buchungen/${bookingId}`);
+  return { ok: true };
 }

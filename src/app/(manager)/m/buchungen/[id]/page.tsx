@@ -39,6 +39,8 @@ import { SENSITIVE_TEMPLATES } from "@/lib/mail/send";
 import { PREPAY_PERCENT_OPTIONS, prepayPercentForBooking } from "@/lib/school-deposit";
 import { PrepayPercentSelect } from "./PrepayPercentSelect";
 import { CustomerContactForm } from "./CustomerContactForm";
+import { InternalContactForm } from "./InternalContactForm";
+import { isPlaceholderEmail } from "@/lib/internal-contact";
 import { ResendMailsButton } from "./ResendMailsButton";
 import { ResendWelcomeButton } from "./ResendWelcomeButton";
 
@@ -285,7 +287,15 @@ export default async function BookingDetail({ params }: Props) {
             ) : (
               <div className="text-[var(--color-wh-fg-muted)]">Kein Kundendatensatz</div>
             )}
-            {customer && (
+            {customer && b.status === "wartung" && (
+              <InternalContactForm
+                bookingId={b.id}
+                name={`${customer.firstName} ${customer.lastName}`.trim()}
+                email={customer.email}
+                isPlaceholder={isPlaceholderEmail(customer.email)}
+              />
+            )}
+            {customer && b.status !== "wartung" && (
               <CustomerContactForm
                 bookingId={b.id}
                 customerId={customer.id}
@@ -298,8 +308,10 @@ export default async function BookingDetail({ params }: Props) {
                 city={customer.city}
               />
             )}
-            {customer && <ResendMailsButton bookingId={b.id} />}
-            {customer && <ResendWelcomeButton bookingId={b.id} hasAccount={!!customer.userId} />}
+            {customer && b.status !== "wartung" && <ResendMailsButton bookingId={b.id} />}
+            {customer && b.status !== "wartung" && (
+              <ResendWelcomeButton bookingId={b.id} hasAccount={!!customer.userId} />
+            )}
           </Section>
 
           <Section title="Aufenthalt">
