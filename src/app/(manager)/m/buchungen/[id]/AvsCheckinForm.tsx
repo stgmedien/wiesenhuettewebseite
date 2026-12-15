@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Loader2, Mail, Check } from "lucide-react";
+import { ExternalLink, Loader2, Mail, Check, BellRing } from "lucide-react";
 import { daysUntilLocalDate } from "@/lib/utils";
-import { sendAvsCheckinLink } from "./actions";
+import { sendAvsCheckinLink, sendAvsReminder } from "./actions";
 
 type Props = {
   bookingId: string;
@@ -15,6 +15,10 @@ type Props = {
   lastSentKind: "alt" | "neu" | "neu-umstellung" | null;
   /** Anreise (YYYY-MM-DD) — Rückfrage, wenn sie noch weit weg ist. */
   arrivalIso: string;
+  /** Kurkarten schon hochgeladen → keine Erinnerung mehr nötig. */
+  hasKurkarten: boolean;
+  /** Letzte Erinnerung an den Meldeschein (automatisch oder per Knopf). */
+  lastReminderAt: string | null;
 };
 
 /** Ab so vielen Tagen bis zur Anreise wird nachgefragt (Links gehen sonst ca. 5 Wochen vorher raus). */
@@ -23,7 +27,15 @@ const FAR_AWAY_DAYS = 90;
 const inputCls =
   "w-full rounded-lg border border-[var(--color-wh-winter-grey)] bg-white px-3 py-2 text-sm font-mono focus:border-[var(--color-wh-deep-green)] focus:outline-none";
 
-export function AvsCheckinForm({ bookingId, guestEmail, lastSentAt, lastSentKind, arrivalIso }: Props) {
+export function AvsCheckinForm({
+  bookingId,
+  guestEmail,
+  lastSentAt,
+  lastSentKind,
+  arrivalIso,
+  hasKurkarten,
+  lastReminderAt,
+}: Props) {
   const [link, setLink] = useState("");
   // Wer schon einen (alten) Link bekommen hat, bekommt nach der AVS-
   // Systemumstellung (11/2026) die Mail mit Erklärung + Entschuldigung.
@@ -32,6 +44,22 @@ export function AvsCheckinForm({ bookingId, guestEmail, lastSentAt, lastSentKind
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
+  const [reminderSentTo, setReminderSentTo] = useState<string | null>(null);
+  const canRemind = !hasKurkarten && (lastSentKind === "neu" || lastSentKind === "neu-umstellung");
+
+  const remind = () => {
+    if (!window.confirm(`Erinnerung an den digitalen Meldeschein an ${guestEmail} schicken?`)) return;
+    setError(null);
+    start(async () => {
+      const res = await sendAvsReminder(bookingId);
+      if (res.ok) {
+        setReminderSentTo(res.sentTo);
+        router.refresh();
+      } else {
+        setError(res.error);
+      }
+    });
+  };
 
   const submit = () => {
     // Derselbe Gast kann mehrere Buchungen haben — der Link für Januar 2027
@@ -86,6 +114,33 @@ export function AvsCheckinForm({ bookingId, guestEmail, lastSentAt, lastSentKind
         <p className="text-sm text-[var(--color-wh-sunset)] font-medium mb-3">
           Noch kein Check-in-Link verschickt.
         </p>
+      )}
+
+      {canRemind && (
+        <div className="mb-4 rounded-lg border border-[var(--color-wh-winter-grey)] bg-[var(--color-wh-snow)] p-3">
+          <p className="text-sm m-0 mb-2">
+            Noch keine Kurkarten da? Der Gast wird drei und zwei Wochen vor Anreise automatisch
+            erinnert. Du kannst auch jetzt erinnern, mit demselben Link.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button
+              type="button"
+              onClick={remind}
+              disabled={pending}
+              className="inline-flex items-center gap-2 h-9 px-3 rounded-[var(--radius-btn)] border border-[var(--color-wh-deep-green)] text-[var(--color-wh-deep-green)] text-sm font-semibold cursor-pointer hover:bg-white disabled:opacity-50"
+            >
+              {pending ? <Loader2 size={14} className="animate-spin" /> : <BellRing size={14} />}
+              Erinnerung senden
+            </button>
+            <span className="text-xs text-[var(--color-wh-fg-muted)]">
+              {reminderSentTo
+                ? `Gerade an ${reminderSentTo} geschickt.`
+                : lastReminderAt
+                  ? `Zuletzt erinnert am ${lastReminderAt}.`
+                  : "Noch nicht erinnert."}
+            </span>
+          </div>
+        </div>
       )}
 
       <ol className="text-xs text-[var(--color-wh-fg-muted)] space-y-1 mb-3 list-decimal list-inside">

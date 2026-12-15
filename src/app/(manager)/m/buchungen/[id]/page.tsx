@@ -16,6 +16,7 @@ import { ConfirmReceivedDepositButton } from "./ConfirmReceivedDepositButton";
 import { DEPOSIT_RELEASE_METHOD } from "@/lib/deposit-release";
 import { AvsCheckinForm } from "./AvsCheckinForm";
 import { AVS_SWITCH_AT } from "@/lib/avs";
+import { lastAvsReminderSent } from "@/lib/avs-reminder";
 import { KurkartenUploadForm } from "./KurkartenUploadForm";
 import { SignedMeldescheinUpload } from "./SignedMeldescheinUpload";
 import { CleaningPlanBox } from "./CleaningPlanBox";
@@ -129,6 +130,10 @@ export default async function BookingDetail({ params }: Props) {
       getBookingBlocks(today, horizon, id),
     ]);
   const customer = customerRows[0] ?? null;
+  const avsLastReminder = await lastAvsReminderSent(id);
+  const avsLastReminderAt = avsLastReminder
+    ? avsLastReminder.toLocaleString("de-DE", { timeZone: "Europe/Berlin" })
+    : null;
   const avsLastSentAt = avsSent[0]
     ? new Date(avsSent[0].sentAt).toLocaleString("de-DE", { timeZone: "Europe/Berlin" })
     : null;
@@ -485,6 +490,8 @@ export default async function BookingDetail({ params }: Props) {
                 lastSentAt={avsLastSentAt}
                 lastSentKind={avsLastSentKind}
                 arrivalIso={b.arrival}
+                hasKurkarten={!!b.kurkartenPdfUrl}
+                lastReminderAt={avsLastReminderAt}
               />
               <KurkartenUploadForm
                 bookingId={b.id}
