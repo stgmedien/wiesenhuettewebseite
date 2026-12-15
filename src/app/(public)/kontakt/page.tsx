@@ -26,12 +26,12 @@ type Copy = {
   };
 };
 
-/** Wie im Impressum. */
+/** Reihenfolge wie auf dem Foto, von links nach rechts. */
 const VORSTAND = [
-  "Tanja Milse",
-  "Norbert Monscheidt",
   "Thorsten Lütgert",
   "Dr. Horst Borcherding",
+  "Tanja Milse",
+  "Norbert Monscheidt",
   "Johannes Leiskau",
 ];
 
@@ -40,7 +40,7 @@ const COPY: Record<Locale, Copy> = {
     eyebrow: "Kontakt",
     h1: "So erreicht Ihr uns.",
     lead: "Alle Buchungen laufen direkt über unser Online-Buchungstool. Für Fragen, die auf unserer Webseite noch nicht beantwortet sind, erreicht Ihr uns per E-Mail.",
-    vorstand: { eyebrow: "Vorstand", line: "Skifreunde Gütersloh e.V. — die Menschen hinter dem Verein.", roles: ["Geschäftsführung", "Vereinsfinanzen", "Sport und Bildung", "Skihütte", "Kommunikation"] },
+    vorstand: { eyebrow: "Vorstand", line: "Skifreunde Gütersloh e.V. — die Menschen hinter dem Verein.", roles: ["Sport und Bildung", "Skihütte", "Geschäftsführung", "Vereinsfinanzen", "Kommunikation"] },
     cards: {
       booking: {
         label: "Buchungen",
@@ -76,7 +76,7 @@ const COPY: Record<Locale, Copy> = {
     eyebrow: "Contact",
     h1: "How to reach us.",
     lead: "All bookings go directly through our online booking tool. For questions not yet answered on our website, reach us by email.",
-    vorstand: { eyebrow: "Board", line: "Skifreunde Gütersloh e.V. — the people behind the club.", roles: ["Management", "Finance", "Sports and education", "Ski cabin", "Communications"] },
+    vorstand: { eyebrow: "Board", line: "Skifreunde Gütersloh e.V. — the people behind the club.", roles: ["Sports and education", "Ski cabin", "Management", "Finance", "Communications"] },
     cards: {
       booking: {
         label: "Bookings",
@@ -112,7 +112,7 @@ const COPY: Record<Locale, Copy> = {
     eyebrow: "Contact",
     h1: "Zo bereik je ons.",
     lead: "Alle boekingen verlopen direct via onze online boekingstool. Voor vragen die nog niet op onze website beantwoord zijn, bereik je ons per e-mail.",
-    vorstand: { eyebrow: "Bestuur", line: "Skifreunde Gütersloh e.V. — de mensen achter de vereniging.", roles: ["Dagelijks bestuur", "Financiën", "Sport en educatie", "Skihut", "Communicatie"] },
+    vorstand: { eyebrow: "Bestuur", line: "Skifreunde Gütersloh e.V. — de mensen achter de vereniging.", roles: ["Sport en educatie", "Skihut", "Dagelijks bestuur", "Financiën", "Communicatie"] },
     cards: {
       booking: {
         label: "Boekingen",
