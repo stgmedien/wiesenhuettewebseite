@@ -22,6 +22,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/kontakt",
     "/buchen",
     "/hausordnung",
+    "/hausordnung/en",
+    "/hausordnung/nl",
     "/blog",
     "/agb",
     "/datenschutz",

@@ -1,5 +1,4 @@
-import { DeOnlyBanner } from "@/components/public/DeOnlyBanner";
-import { getServerLocale } from "@/lib/i18n";
+import { Address, Block, LangSwitch } from "./parts";
 
 export const metadata = {
   title: "Hausordnung · Wiesenhütte",
@@ -7,12 +6,11 @@ export const metadata = {
     "Hausordnung der Wiesenhütte: Anreise-Hinweise, Verhalten in der Hütte, Abreise-Checkliste. Gilt verbindlich für alle Gäste.",
 };
 
-export default async function HausordnungPage() {
-  const locale = await getServerLocale();
+export default function HausordnungPage() {
   return (
     <div className="bg-[var(--color-wh-snow)] px-6 sm:px-8 py-16 sm:py-24">
-      <DeOnlyBanner locale={locale} />
       <div className="max-w-[820px] mx-auto">
+        <LangSwitch current="de" />
         <div className="eyebrow">Wiesenhütte</div>
         <h1 className="text-[44px] sm:text-[56px] mt-4 mb-2">Hausordnung</h1>
         <p className="text-base sm:text-[18px] leading-relaxed text-[var(--color-wh-fg-muted)] mt-4">
@@ -200,28 +198,3 @@ export default async function HausordnungPage() {
     </div>
   );
 }
-
-const Block = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="mt-12">
-    <h2 className="text-[26px] sm:text-[30px] mb-4">{title}</h2>
-    <div className="space-y-3 text-[var(--color-wh-black)] leading-relaxed [&>ul]:list-disc [&>ul]:list-inside [&>ul]:marker:text-[var(--color-wh-green)] [&>ul]:space-y-1.5">
-      {children}
-    </div>
-  </section>
-);
-
-const Address = () => (
-  <div className="bg-[var(--color-wh-beige)] rounded-[var(--radius-md)] p-4 mb-2">
-    <strong>Toni Klauke</strong>
-    <br />
-    Vorm Rohrbach 1
-    <br />
-    59955 Winterberg-Langewiese
-    <br />
-    Festnetz: <a href="tel:+4927582014822">02758 / 2014822</a>
-    <br />
-    Mobil: <a href="tel:+4915167448273">0151 / 67 44 82 73</a>
-    <br />
-    Am besten erreichbar täglich 15–21 Uhr, gern auch per SMS — Toni ruft zurück.
-  </div>
-);
