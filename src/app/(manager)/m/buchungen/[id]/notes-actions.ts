@@ -169,9 +169,22 @@ export async function updateCustomerContact(
         .where(and(eq(users.email, newLogin), ne(users.id, before.userId)))
         .limit(1);
       if (taken[0]) {
-        changes.push(
-          `Login-Adresse NICHT geändert (${loginRow.email}): ${newLogin} gehört schon zu einem anderen Konto`
-        );
+        // Gibt es unter der richtigen Adresse schon ein Konto ohne eigene
+        // Kundendaten (Gast hat sich frueher mit der richtigen Adresse
+        // eingeloggt), die Kundendaten dorthin umhaengen.
+        const takenHasCustomer = await db
+          .select({ id: customers.id })
+          .from(customers)
+          .where(eq(customers.userId, taken[0].id))
+          .limit(1);
+        if (!takenHasCustomer[0]) {
+          await db.update(customers).set({ userId: taken[0].id }).where(eq(customers.id, d.customerId));
+          changes.push(`Login: Kundendaten mit dem bestehenden Konto ${newLogin} verknüpft`);
+        } else {
+          changes.push(
+            `Login-Adresse NICHT geändert (${loginRow.email}): ${newLogin} gehört schon zu einem anderen Konto mit eigenen Kundendaten`
+          );
+        }
       } else {
         await db.update(users).set({ email: newLogin }).where(eq(users.id, before.userId));
         changes.push(`Login-Adresse: ${loginRow.email} → ${newLogin}`);
