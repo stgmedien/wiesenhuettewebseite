@@ -10,6 +10,10 @@
       "schedule": "0 4 * * *"
     },
     {
+      "path": "/api/cron/bounce-scan",
+      "schedule": "30 7 * * *"
+    },
+    {
       "path": "/api/cron/daily-mail-jobs",
       "schedule": "0 8 * * *"
     },

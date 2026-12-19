@@ -1,6 +1,9 @@
 import { db } from "@/lib/db";
-import { bookings, customers, payments, notes, mailTemplates, emailLog } from "@/lib/db/schema";
-import { eq, desc, and, isNotNull, asc, sql, ne } from "drizzle-orm";
+import { bookings, customers, payments, notes, mailTemplates, emailLog, activityLog } from "@/lib/db/schema";
+import { eq, desc, and, isNotNull, asc, sql, ne, like } from "drizzle-orm";
+import { HUETTENWART_CC } from "@/lib/huettenwart";
+import { BOUNCE_ACTIVITY_PREFIX } from "@/lib/mail/bounce-scan";
+import { scanBouncesNow } from "./notes-actions";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { formatEuro } from "@/lib/pricing";
@@ -47,6 +50,17 @@ import { ResendWelcomeButton } from "./ResendWelcomeButton";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ id: string }> };
+
+
+// Vorlagen, die zusaetzlich als Blindkopie an HUETTENWART_CC (Putzteam
+// Brandenburg) gehen — das Protokoll speichert nur den Hauptempfaenger.
+const HUETTENWART_COPY_TEMPLATES = new Set([
+  "huettenwart-booking-new",
+  "huettenwart-cancellation",
+  "huettenwart_arrival_reminder",
+  "huettenwart_meldeschein_auslaender",
+  "huettenwart_notice",
+]);
 
 export default async function BookingDetail({ params }: Props) {
   const { id } = await params;
@@ -124,6 +138,7 @@ export default async function BookingDetail({ params }: Props) {
           status: emailLog.status,
           error: emailLog.error,
           sentAt: emailLog.sentAt,
+          deliveryStatus: emailLog.deliveryStatus,
           hasBody: sql<boolean>`${emailLog.bodyHtml} is not null`,
         })
         .from(emailLog)
@@ -132,6 +147,24 @@ export default async function BookingDetail({ params }: Props) {
       getBookingBlocks(today, horizon, id),
     ]);
   const customer = customerRows[0] ?? null;
+  // Unzustellbar-Meldungen fuer die AKTUELLE Gast-Adresse (nach einer
+  // Korrektur verschwindet der Hinweis von selbst).
+  const bounceNotices = customer
+    ? (
+        await db
+          .select({ what: activityLog.what, at: activityLog.at })
+          .from(activityLog)
+          .where(and(eq(activityLog.bookingId, id), like(activityLog.what, `${BOUNCE_ACTIVITY_PREFIX}%`)))
+          .orderBy(desc(activityLog.at))
+      ).filter((n) => n.what.startsWith(`${BOUNCE_ACTIVITY_PREFIX} ${customer.email.toLowerCase()} `))
+    : [];
+  const bouncedToCustomer =
+    !!customer &&
+    mailHistory.some(
+      (m) =>
+        (m.deliveryStatus === "bounced" || m.deliveryStatus === "blocked") &&
+        m.to.toLowerCase() === customer.email.toLowerCase()
+    );
   const avsLastReminder = await lastAvsReminderSent(id);
   const avsLastReminderAt = avsLastReminder
     ? avsLastReminder.toLocaleString("de-DE", { timeZone: "Europe/Berlin" })
@@ -208,6 +241,17 @@ export default async function BookingDetail({ params }: Props) {
       >
         ← Zurück zur Liste
       </Link>
+      {(bounceNotices.length > 0 || bouncedToCustomer) && customer && (
+        <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <strong>Mails an {customer.email} kommen nicht an.</strong> Bitte die Adresse unter
+          „Kontaktdaten“ korrigieren und danach die Mails erneut senden.
+          {bounceNotices[0] && (
+            <div className="mt-1 text-xs text-red-700">
+              {bounceNotices[0].what.slice(BOUNCE_ACTIVITY_PREFIX.length).trim()}
+            </div>
+          )}
+        </div>
+      )}
       <div className="flex items-start justify-between gap-4 mt-3">
         <div>
           <div className="eyebrow">Buchung</div>
@@ -622,9 +666,21 @@ export default async function BookingDetail({ params }: Props) {
       </div>
 
       <div className="mt-8 bg-white border border-[var(--color-wh-winter-grey)] rounded-2xl p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--color-wh-fg-muted)] mb-3">
-          Mail-Verlauf ({mailHistory.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--color-wh-fg-muted)]">
+            Mail-Verlauf ({mailHistory.length})
+          </h2>
+          <form action={scanBouncesNow}>
+            <input type="hidden" name="bookingId" value={b.id} />
+            <button
+              type="submit"
+              className="inline-flex items-center rounded-full border border-[var(--color-wh-winter-grey)] px-2.5 py-0.5 text-xs font-medium hover:bg-[var(--color-wh-winter-grey)]/40"
+              title="Sucht im Postfach hello@ nach Unzustellbar-Meldungen der letzten 14 Tage. Läuft sonst automatisch einmal täglich."
+            >
+              Postfach auf Unzustellbares prüfen
+            </button>
+          </form>
+        </div>
         {mailHistory.length === 0 ? (
           <p className="text-sm text-[var(--color-wh-fg-muted)]">
             Für diese Buchung wurde noch keine Mail protokolliert.
@@ -655,9 +711,24 @@ export default async function BookingDetail({ params }: Props) {
                           {meta ? m.subject : m.template}
                         </div>
                       </td>
-                      <td className="py-2 pr-3 text-[var(--color-wh-fg-muted)]">{m.to}</td>
+                      <td className="py-2 pr-3 text-[var(--color-wh-fg-muted)]">
+                        {m.to}
+                        {HUETTENWART_COPY_TEMPLATES.has(m.template) && (
+                          <div className="text-xs">
+                            {HUETTENWART_CC ? `+ Kopie an: ${HUETTENWART_CC}` : "keine Kopie eingestellt"}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-2 pr-3">
-                        {m.status === "sent" ? (
+                        {m.status === "sent" &&
+                        (m.deliveryStatus === "bounced" || m.deliveryStatus === "blocked") ? (
+                          <span
+                            className="inline-flex items-center rounded-full bg-red-50 text-red-700 px-2 py-0.5 text-xs font-medium"
+                            title="Die Mail kam als unzustellbar zurück — Adresse prüfen."
+                          >
+                            Unzustellbar
+                          </span>
+                        ) : m.status === "sent" ? (
                           <span className="inline-flex items-center rounded-full bg-[var(--color-wh-green-soft)]/40 text-[var(--color-wh-deep-green)] px-2 py-0.5 text-xs font-medium">
                             Gesendet
                           </span>

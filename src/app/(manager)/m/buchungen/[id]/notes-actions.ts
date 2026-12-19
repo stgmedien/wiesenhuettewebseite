@@ -2,8 +2,8 @@
 
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { notes, customers, activityLog, bookings } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { notes, customers, activityLog, bookings, users } from "@/lib/db/schema";
+import { and, eq, ne } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { resendBookingConfirmationMails, resendWelcomeMail } from "@/lib/booking-payment-confirmation";
@@ -152,6 +152,32 @@ export async function updateCustomerContact(
 
   const changes: string[] = [];
   if (before.email !== d.email) changes.push(`E-Mail: ${before.email} → ${d.email}`);
+
+  // Login-Adresse mitziehen: Das Gast-Konto (users) hat eine eigene E-Mail.
+  // Wurde nur die Kunden-Adresse korrigiert, blieb der Login auf der alten
+  // (z. B. vertippten) Adresse — der Gast sah nach dem Einloggen mit der
+  // richtigen Adresse keine Buchung (Ski-Club Sundern WH-2026-1106, 12/2026).
+  if (before.userId) {
+    const newLogin = d.email.toLowerCase();
+    const loginRow = (
+      await db.select({ email: users.email, role: users.role }).from(users).where(eq(users.id, before.userId)).limit(1)
+    )[0];
+    if (loginRow && (loginRow.role === "customer" || loginRow.role === "member") && loginRow.email.toLowerCase() !== newLogin) {
+      const taken = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.email, newLogin), ne(users.id, before.userId)))
+        .limit(1);
+      if (taken[0]) {
+        changes.push(
+          `Login-Adresse NICHT geändert (${loginRow.email}): ${newLogin} gehört schon zu einem anderen Konto`
+        );
+      } else {
+        await db.update(users).set({ email: newLogin }).where(eq(users.id, before.userId));
+        changes.push(`Login-Adresse: ${loginRow.email} → ${newLogin}`);
+      }
+    }
+  }
   if (before.phone !== (d.phone || null)) changes.push(`Telefon geändert`);
   if (`${before.firstName} ${before.lastName}` !== `${d.firstName} ${d.lastName}`) {
     changes.push(`Name: ${before.firstName} ${before.lastName} → ${d.firstName} ${d.lastName}`);
@@ -280,4 +306,20 @@ export async function setPrepayPercent(
 
   revalidatePath(`/m/buchungen/${parsedId.data}`);
   return { ok: true };
+}
+
+/**
+ * Knopf im Mail-Verlauf: Postfach hello@ sofort auf Unzustellbar-Meldungen
+ * der letzten 14 Tage pruefen (sonst nur einmal taeglich per Cron).
+ */
+export async function scanBouncesNow(formData: FormData): Promise<void> {
+  await requireManager();
+  const bookingId = z.string().uuid().parse(formData.get("bookingId"));
+  const { scanBounces } = await import("@/lib/mail/bounce-scan");
+  try {
+    await scanBounces(14);
+  } catch (err) {
+    console.error("[scanBouncesNow] failed", err);
+  }
+  revalidatePath(`/m/buchungen/${bookingId}`);
 }
