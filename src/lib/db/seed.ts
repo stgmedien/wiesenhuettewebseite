@@ -4,7 +4,7 @@
  *   npm run db:seed
  *
  * Creates:
- *   - 1 manager user (jonathan@stg-medien.com) with the IONOS password as initial pass
+ *   - 1 manager user (SEED_MANAGER_EMAIL) with MANAGER_INITIAL_PASSWORD as initial pass
  *   - 1 admin user (admin@wiesenhuette.de — change after first login)
  *   - A handful of demo bookings spanning past, present, future + one Sperrzeit
  *
@@ -21,8 +21,8 @@ import { users, customers, bookings, payments, activityLog } from "./schema";
 import { eq } from "drizzle-orm";
 import { calculatePrice } from "../pricing";
 
-const MANAGER_EMAIL = "jonathan@stg-medien.com";
-const MANAGER_PASS = process.env.MANAGER_INITIAL_PASSWORD ?? process.env.SMTP_PASSWORD ?? "ChangeMe123!";
+const MANAGER_EMAIL = process.env.SEED_MANAGER_EMAIL ?? "manager@example.com";
+const MANAGER_PASS = process.env.MANAGER_INITIAL_PASSWORD ?? "ChangeMe123!";
 
 async function upsertUser(email: string, name: string, role: "manager" | "admin", password: string) {
   const found = await db.select().from(users).where(eq(users.email, email)).limit(1);
@@ -148,31 +148,31 @@ async function main() {
 
   console.log("Seeding ...");
 
-  await upsertUser(MANAGER_EMAIL, "Jonathan (STG Medien)", "admin", MANAGER_PASS);
+  await upsertUser(MANAGER_EMAIL, "Manager", "admin", MANAGER_PASS);
   await upsertUser("admin@wiesenhuette.de", "Vorstand", "admin", "ChangeMeNow!");
 
   // Demo customers
   const c1 = await upsertCustomer({
-    email: "maren.holtkamp@web.de",
-    firstName: "Maren",
-    lastName: "Holtkamp",
+    email: "mitglied@example.com",
+    firstName: "Maria",
+    lastName: "Muster",
     type: "mitglied",
   });
   const c2 = await upsertCustomer({
-    email: "sekretariat@esg-guetersloh.de",
+    email: "schule@example.com",
     firstName: "ESG",
     lastName: "Gütersloh",
     type: "verein",
     company: "ESG — Jgst. 11",
   });
   const c3 = await upsertCustomer({
-    email: "thorsten.wiegmann@gmail.com",
-    firstName: "Thorsten",
-    lastName: "Wiegmann",
+    email: "privat@example.com",
+    firstName: "Max",
+    lastName: "Mustermann",
     type: "privat",
   });
   const c4 = await upsertCustomer({
-    email: "events@pott-soehne.de",
+    email: "firma@example.com",
     firstName: "Pott",
     lastName: "& Söhne GmbH",
     type: "firma",

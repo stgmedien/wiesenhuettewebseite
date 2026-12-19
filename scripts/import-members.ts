@@ -29,7 +29,7 @@ import { eq, inArray } from "drizzle-orm";
 import { parseCsv } from "../src/lib/csv-parse";
 import { addContactToMembersList, brevoConfigured } from "../src/lib/brevo";
 
-const ACTOR = "xlsx-Import (stgmedien@gmail.com)";
+const ACTOR = "xlsx-Import";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Row = { email: string; firstName: string; lastName: string; line: number };

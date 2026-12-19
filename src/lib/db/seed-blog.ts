@@ -26,7 +26,7 @@ async function main() {
     return;
   }
 
-  const adminEmail = "jonathan@stg-medien.com";
+  const adminEmail = process.env.SEED_MANAGER_EMAIL ?? "manager@example.com";
   const found = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
   const authorId = found[0]?.id ?? null;
 
