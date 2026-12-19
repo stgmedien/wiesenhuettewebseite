@@ -29,21 +29,19 @@ const STALE_BOOKING_HOURS = 25;
  *  - Soft-deleted Users (deletedAt > 30 Tage) anonymisieren
  *  - Linked Customer-Records anonymisieren (PII raus, aber Buchungen bleiben)
  *
- * Aufruf-Schutz: Vercel sendet "x-vercel-cron-signature" beim Cron-Trigger.
- * Wir akzeptieren auch einen einfachen Bearer-Token (CRON_SECRET) fuer manuelle Tests.
+ * Aufruf-Schutz: nur mit Bearer CRON_SECRET (Vercel schickt es automatisch).
  */
 export async function GET(req: Request) {
   // Aufruf-Schutz — fail-closed: ohne CRON_SECRET kein externer Aufruf moeglich
-  const auth = req.headers.get("authorization") || "";
-  const isVercelCron = !!req.headers.get("x-vercel-cron-signature");
-  if (!isVercelCron) {
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret) {
-      return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
-    }
-    if (auth !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  // Nur mit CRON_SECRET: Vercel schickt es bei Cron-Aufrufen automatisch als
+  // „Authorization: Bearer …“ mit. Der Header x-vercel-cron-signature allein
+  // ist KEIN Schutz — den kann jeder setzen (bis 12/2026 so akzeptiert).
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
+  }
+  if ((req.headers.get("authorization") || "") !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   // Neon-Kaltstart abfedern: Verbindung mit Retries aufbauen, bevor die

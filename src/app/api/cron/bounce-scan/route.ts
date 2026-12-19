@@ -12,16 +12,15 @@ export const maxDuration = 60;
  * ?days=14.
  */
 export async function GET(req: Request) {
-  const auth = req.headers.get("authorization") || "";
-  const isVercelCron = !!req.headers.get("x-vercel-cron-signature");
-  if (!isVercelCron) {
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret) {
-      return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
-    }
-    if (auth !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  // Nur mit CRON_SECRET: Vercel schickt es bei Cron-Aufrufen automatisch als
+  // „Authorization: Bearer …“ mit. Der Header x-vercel-cron-signature allein
+  // ist KEIN Schutz — den kann jeder setzen (bis 12/2026 so akzeptiert).
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
+  }
+  if ((req.headers.get("authorization") || "") !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const days = Math.min(30, Math.max(1, Number(new URL(req.url).searchParams.get("days") ?? 3) || 3));
   await warmUpDb();
