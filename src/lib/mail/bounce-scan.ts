@@ -31,10 +31,15 @@ export type ParsedBounce = {
   subject: string;
   recipients: string[];
   originalMessageIds: string[];
+  /** Grund der Ablehnung, z. B. „550 5.1.1 User unknown“ (gekuerzt). */
+  reason: string | null;
 };
 
 /** Zerlegt den Rohtext einer Unzustellbar-Meldung (exportiert fuer Tests). */
 export function parseBounce(raw: string, ownMessageId?: string): Omit<ParsedBounce, "date" | "subject"> {
+  const diag = raw.match(/Diagnostic-Code:\s*(?:smtp;\s*)?([^\r\n]+(?:\r?\n[ \t]+[^\r\n]+)*)/i)?.[1];
+  const errLine = raw.split(/\r?\n/).find((l) => /\b5\d\d[ -]|\b5\.\d\.\d+\b|host not found|user unknown|mailbox (unavailable|full)/i.test(l) && !/^(Status|Action):/i.test(l));
+  const reason = (diag ?? errLine ?? "").replace(/\s+/g, " ").trim().slice(0, 160) || null;
   const recipients = new Set<string>();
   for (const m of raw.matchAll(/(?:Final|Original)-Recipient:\s*rfc822;\s*<?([^\s<>;]+@[^\s<>;]+)>?/gi)) {
     recipients.add(m[1].toLowerCase());
@@ -57,6 +62,7 @@ export function parseBounce(raw: string, ownMessageId?: string): Omit<ParsedBoun
   return {
     recipients: [...recipients].filter((r) => !OWN_DOMAINS.test(r)),
     originalMessageIds: [...originalMessageIds],
+    reason,
   };
 }
 
@@ -128,7 +134,11 @@ export async function scanBounces(days = 3): Promise<BounceScanResult> {
     if (bounce.originalMessageIds.length > 0) {
       conditions.push(inArray(emailLog.messageId, bounce.originalMessageIds));
     }
-    if (bounce.recipients.length > 0) {
+    // Ueber den Empfaenger nur zuordnen, wenn die Meldung keine Message-ID der
+    // Original-Mail enthaelt. Enthaelt sie eine, die nicht in unserem
+    // Protokoll steht, war es eine Mail von Hand aus dem Postfach — dann
+    // darf keine (womoeglich zugestellte) System-Mail markiert werden.
+    if (bounce.recipients.length > 0 && bounce.originalMessageIds.length === 0) {
       conditions.push(
         and(
           inArray(sql`lower(${emailLog.to})`, bounce.recipients),
@@ -155,7 +165,7 @@ export async function scanBounces(days = 3): Promise<BounceScanResult> {
       .innerJoin(customers, eq(customers.id, bookings.customerId))
       .where(inArray(sql`lower(${customers.email})`, bounce.recipients));
     for (const a of affected) {
-      const what = `${BOUNCE_ACTIVITY_PREFIX} ${a.email.toLowerCase()} — „${bounce.subject.slice(0, 120)}“ vom ${bounce.date.toLocaleString("de-DE", { timeZone: "Europe/Berlin" })}. Bitte Adresse prüfen.`;
+      const what = `${BOUNCE_ACTIVITY_PREFIX} ${a.email.toLowerCase()} — Meldung vom ${bounce.date.toLocaleString("de-DE", { timeZone: "Europe/Berlin" })}${bounce.reason ? ` (Grund: ${bounce.reason})` : ""}. Bitte Adresse prüfen.`;
       const exists = await db
         .select({ id: activityLog.id })
         .from(activityLog)
