@@ -156,7 +156,7 @@ export async function updateCustomerContact(
   // Login-Adresse mitziehen: Das Gast-Konto (users) hat eine eigene E-Mail.
   // Wurde nur die Kunden-Adresse korrigiert, blieb der Login auf der alten
   // (z. B. vertippten) Adresse — der Gast sah nach dem Einloggen mit der
-  // richtigen Adresse keine Buchung (Ski-Club Sundern WH-2026-1106, 12/2026).
+  // richtigen Adresse keine Buchung (WH-2026-1106, 12/2026).
   if (before.userId) {
     const newLogin = d.email.toLowerCase();
     const loginRow = (

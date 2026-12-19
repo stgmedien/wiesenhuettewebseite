@@ -14,7 +14,7 @@ Diese Mails laufen bereits automatisch über den Stripe-Webhook bei Buchung:
 | 1 | **Buchungsbestätigung** | Bucher | Stripe `checkout.session.completed` |
 | 2 | **Mietvertrag** | Bucher | wie 1 |
 | 3 | **Kurtaxe-Hinweis** mit Portal-Link | Bucher | wie 1 |
-| 4 | **Notification** | Manager (jonathan@stg-medien.com) | wie 1 |
+| 4 | **Notification** | Manager (MAIL_INTERNAL_TO) | wie 1 |
 
 Plus:
 | Mail | Trigger |

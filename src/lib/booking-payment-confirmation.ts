@@ -447,7 +447,7 @@ export async function confirmDepositPayment(params: ConfirmDepositParams): Promi
         // und hat bei einer frischen Kartenbuchung noch keine
         // stripePaymentIntentId — die Mail schrieb dann faelschlich
         // „Restzahlung per Überweisung“, obwohl T-14 per Karte eingezogen
-        // wird (Buchung Reimann WH-2027-1229, 12/2026).
+        // wird (WH-2027-1229, 12/2026).
         booking: { ...booking, status: "bezahlt", paidCents: amountCents, stripePaymentIntentId },
         customer,
         paidCents: amountCents,

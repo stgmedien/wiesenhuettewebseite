@@ -5,8 +5,8 @@ import { desc, eq, sql } from "drizzle-orm";
 const GMAIL_DOMAINS = new Set(["gmail.com", "googlemail.com"]);
 
 /**
- * Gmail ignoriert Punkte und „+Zusatz“ im Namensteil: finn.anders@gmail.com,
- * finnanders@gmail.com und finnanders+wh@googlemail.com landen im selben
+ * Gmail ignoriert Punkte und „+Zusatz“ im Namensteil: max.muster@gmail.com,
+ * maxmuster@gmail.com und maxmuster+wh@googlemail.com landen im selben
  * Postfach. Liefert für Gmail-Adressen den kanonischen Namensteil, sonst null.
  */
 export function gmailLocalPart(email: string): string | null {
@@ -17,7 +17,7 @@ export function gmailLocalPart(email: string): string | null {
 
 /**
  * Login per Magic-Link: Tippt ein Gast seine Gmail-Adresse anders als bei der
- * Buchung (mit/ohne Punkt), landete er bisher in einem leeren Konto (Finn
+ * Buchung (mit/ohne Punkt), landete er bisher in einem leeren Konto (Gast
  * 11/2026). Gibt die bei einer BUCHUNG hinterlegte Schreibweise zurück, falls
  * es eine gibt — die Mail kommt so oder so im selben Postfach an, es wird
  * also kein fremdes Konto geöffnet. Sonst die eingegebene Adresse.

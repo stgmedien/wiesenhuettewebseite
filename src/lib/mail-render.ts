@@ -19,12 +19,12 @@ export type MailVariable = {
 
 export const GLOBAL_MAIL_VARIABLES: MailVariable[] = [
   // Kunde
-  { name: "firstName", description: "Vorname", example: "Maren", group: "Kunde" },
-  { name: "lastName", description: "Nachname", example: "Holtkamp", group: "Kunde" },
-  { name: "guestName", description: "Vor- + Nachname", example: "Maren Holtkamp", group: "Kunde" },
+  { name: "firstName", description: "Vorname", example: "Maria", group: "Kunde" },
+  { name: "lastName", description: "Nachname", example: "Muster", group: "Kunde" },
+  { name: "guestName", description: "Vor- + Nachname", example: "Maria Muster", group: "Kunde" },
   { name: "email", description: "E-Mail-Adresse", example: "maren@example.com", group: "Kunde" },
   { name: "phone", description: "Telefon", example: "0521 12345", group: "Kunde" },
-  { name: "salutation", description: "Anrede (Hallo Vorname,)", example: "Hallo Maren,", group: "Kunde" },
+  { name: "salutation", description: "Anrede (Hallo Vorname,)", example: "Hallo Maria,", group: "Kunde" },
 
   // Buchung
   { name: "bookingNumber", description: "Buchungsnummer", example: "WH-2026-1042", group: "Buchung" },
